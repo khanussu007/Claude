@@ -8,7 +8,8 @@ const PUBLIC_PAGES = new Set([
   "/services.html",
   "/achievements.html",
   "/contact.html",
-  "/help.html"
+  "/help.html",
+  "/playbook.html"
 ]);
 
 const PAGE_ALIASES = {
@@ -19,7 +20,9 @@ const PAGE_ALIASES = {
   "/services": "/services.html",
   "/achievements": "/achievements.html",
   "/contact": "/contact.html",
-  "/help": "/help.html"
+  "/help": "/help.html",
+  "/playbook": "/playbook.html",
+  "/Playbook": "/playbook.html"
 };
 
 const SESSION_MS = 12 * 60 * 60 * 1000; // cookie lifetime cap
@@ -48,6 +51,10 @@ function cspPublic(hasTracking) {
     ? `default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' https: data:; connect-src 'self' https:; frame-src https:; ${CSP_BASE};${FRAMES}`
     : `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; ${CSP_BASE};${FRAMES}`;
 }
+
+// Standalone landing page (/Playbook): needs MailerLite + Google reCAPTCHA + fonts + any tracking hosts,
+// so it gets its own policy instead of the stricter one used on the portfolio pages.
+const CSP_LANDING = "default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' https: data:; connect-src 'self' https:; frame-src https:; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://assets.mailerlite.com https://*.mailerlite.com";
 
 // Same-origin check for state-changing requests (defence in depth on top of SameSite=Strict + X-Requested-With).
 function sameOrigin(request) {
@@ -294,7 +301,9 @@ async function serveStatic(request, env, pathname, content = null) {
         ...headersBase(),
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
-        "Content-Security-Policy": cspPublic(Boolean(content.global?.tracking && TRACKING_FIELDS.some((k) => String(content.global.tracking[k] || "").trim())))
+        "Content-Security-Policy": pathname === "/playbook.html"
+          ? CSP_LANDING
+          : cspPublic(Boolean(content.global?.tracking && TRACKING_FIELDS.some((k) => String(content.global.tracking[k] || "").trim())))
       }
     });
   }
