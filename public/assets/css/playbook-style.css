@@ -1,0 +1,40 @@
+/* ==========================================================================
+   Playbook / Thank-you look for the whole site
+   Inter font + bold, tight headings (same as /Playbook and /thank-you).
+   Loaded LAST on every public page. To undo: remove its <link> from the pages.
+   ========================================================================== */
+@font-face {
+  font-family: "Inter";
+  src: url("../fonts/Inter-Variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Caveat";
+  src: url("../fonts/Caveat-Bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-script: "Caveat", "Brush Script MT", cursive;
+}
+
+/* Headings: heavy weight, tight tracking */
+:root .hero h1 { font-weight: 800; letter-spacing: -0.035em; line-height: 1.06; }
+:root h1 { letter-spacing: -0.03em; }
+:root .section-heading h2,
+:root .contact-card h2,
+:root h2 { font-weight: 800; letter-spacing: -0.028em; }
+:root h3 { font-weight: 700; letter-spacing: -0.015em; }
+:root .service-card h3 { font-weight: 700; }
+:root .stat-number { font-weight: 800; letter-spacing: -0.03em; }
+:root .button { font-weight: 700; letter-spacing: 0; }
+:root .brand-name { font-weight: 700; }
+
+/* Script accent font, available anywhere with class="font-script" */
+.font-script { font-family: var(--font-script); font-weight: 700; letter-spacing: 0; }
