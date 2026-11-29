@@ -9,7 +9,8 @@ const PUBLIC_PAGES = new Set([
   "/achievements.html",
   "/contact.html",
   "/help.html",
-  "/playbook.html"
+  "/playbook.html",
+  "/thank-you.html"
 ]);
 
 const PAGE_ALIASES = {
@@ -22,7 +23,9 @@ const PAGE_ALIASES = {
   "/contact": "/contact.html",
   "/help": "/help.html",
   "/playbook": "/playbook.html",
-  "/Playbook": "/playbook.html"
+  "/Playbook": "/playbook.html",
+  "/thank-you": "/thank-you.html",
+  "/Thank-You": "/thank-you.html"
 };
 
 const SESSION_MS = 12 * 60 * 60 * 1000; // cookie lifetime cap
