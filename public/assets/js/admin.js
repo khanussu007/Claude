@@ -775,8 +775,9 @@ function render() {
       element.onerror = () => reject(new Error("The selected file is not a readable image."));
       element.src = original;
     });
-    const maxDimension = 1800;
-    const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+    // Limit by width (sharp on retina) and a generous height cap, so tall full-page screenshots are not shrunk to a thin strip.
+    const maxWidth = 1800, maxHeight = 12000;
+    const scale = Math.min(1, maxWidth / image.naturalWidth, maxHeight / image.naturalHeight);
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));

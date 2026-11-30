@@ -92,7 +92,7 @@
     fields.description.textContent = project.description;
     fields.focus.textContent = project.focus;
     if (fields.placeholder) { fields.placeholder.textContent = ""; fields.placeholder.style.display = "none"; }
-    if (fields.projectLink) { const url=Site.safeHref(project.ctaUrl || project.projectUrl, ""); fields.projectLink.hidden=!url; if(url){fields.projectLink.href=url;fields.projectLink.textContent=project.cta||"View Project";} }
+    if (fields.projectLink) { const url=Site.safeHref(project.ctaUrl || project.projectUrl, ""); fields.projectLink.hidden=!url; if(url){fields.projectLink.href=url;fields.projectLink.textContent="Visit Live Website";} }
     lightbox.hidden = false;
     document.body.classList.add("lightbox-open");
     pageRegions.forEach((region) => { region.inert = true; });

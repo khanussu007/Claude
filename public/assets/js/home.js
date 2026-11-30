@@ -145,10 +145,11 @@
     document.querySelector("#work .section-intro").textContent = sections.workIntro;
     const workAction=document.querySelector(".work-action .button"); if(workAction){Site.setButtonText(workAction,sections.workCtaText||"View Full Portfolio");workAction.href=Site.safeHref(sections.workCtaLink,"portfolio.html");}
     const featured = projects.filter((project) => project.enabled && project.featured);
+    featuredProjects = featured;
     document.querySelector(".project-grid").innerHTML = featured.map((project) => `
-      <article class="project-card reveal-child">
+      <article class="project-card" data-project-id="${Site.escapeHTML(project.id)}" role="button" tabindex="0" aria-haspopup="dialog" aria-label="View ${Site.escapeHTML(project.title)} case study">
         <div class="project-media">
-          <img src="${Site.escapeHTML(Site.safeImage(project.image, "assets/projects/nexa-properties.svg"))}" width="1200" height="800" loading="lazy" alt="${Site.escapeHTML(project.alt || project.title)}">
+          <img src="${Site.escapeHTML(Site.safeImage(project.image, "assets/projects/nexa-properties.svg"))}" width="1200" height="800" loading="lazy" decoding="async" alt="${Site.escapeHTML(project.alt || project.title)}">
         </div>
         <div class="project-info">
           <div>${Site.clean(project.type) ? `<p>${Site.escapeHTML(Site.clean(project.type))}</p>` : ""}<h3>${Site.escapeHTML(project.title)}</h3></div>
@@ -185,6 +186,79 @@
         counter.dataset.counted = "true";
       });
     }
+  }
+
+  // Case-study modal (same markup/styles as the Portfolio page)
+  let featuredProjects = [];
+  const lightbox = document.querySelector("[data-lightbox]");
+  const dialog = document.querySelector("[data-lightbox-dialog]");
+  const grid = document.querySelector(".project-grid");
+  if (lightbox && dialog && grid) {
+    const q = (name) => lightbox.querySelector(`[data-lightbox-${name}]`);
+    const regions = [...document.querySelectorAll(".site-header, main, .site-footer")];
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let lastFocus = null, isOpen = false, closeTimer = null;
+
+    const open = (project) => {
+      if (!project) return;
+      clearTimeout(closeTimer);
+      lastFocus = document.activeElement;
+      isOpen = true;
+      const img = q("image");
+      img.src = Site.safeImage(project.image, "assets/projects/nexa-properties.svg");
+      img.alt = project.alt || project.title;
+      q("category").textContent = (Site.categoryLabels && Site.categoryLabels[project.category]) || project.category || "";
+      q("title").textContent = project.title || "";
+      q("type").textContent = project.type || "";
+      q("description").textContent = project.description || project.shortDescription || "";
+      q("focus").textContent = project.focus || "";
+      const placeholder = q("placeholder"); if (placeholder) placeholder.style.display = "none";
+      const link = q("project-link");
+      const url = Site.safeHref(project.ctaUrl || project.projectUrl, "");
+      link.hidden = false;
+      if (url) { link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "Visit Live Website"; }
+      else { link.href = "portfolio.html"; link.removeAttribute("target"); link.textContent = "View Full Portfolio"; }
+      lightbox.hidden = false;
+      document.body.classList.add("lightbox-open");
+      regions.forEach((region) => { region.inert = true; });
+      void lightbox.offsetHeight;
+      lightbox.classList.add("is-open");
+      requestAnimationFrame(() => lightbox.querySelector(".lightbox-close")?.focus());
+    };
+    const close = () => {
+      if (!isOpen) return;
+      isOpen = false;
+      lightbox.classList.remove("is-open");
+      document.body.classList.remove("lightbox-open");
+      regions.forEach((region) => { region.inert = false; });
+      closeTimer = setTimeout(() => {
+        lightbox.hidden = true;
+        if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+      }, reduce.matches ? 0 : 300);
+    };
+
+    grid.addEventListener("click", (event) => {
+      const card = event.target.closest("[data-project-id]");
+      if (card) open(featuredProjects.find((project) => project.id === card.dataset.projectId));
+    });
+    grid.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const card = event.target.closest("[data-project-id]");
+      if (!card) return;
+      event.preventDefault();
+      open(featuredProjects.find((project) => project.id === card.dataset.projectId));
+    });
+    lightbox.addEventListener("click", (event) => { if (event.target.closest("[data-lightbox-close]")) close(); });
+    document.addEventListener("keydown", (event) => {
+      if (!isOpen) return;
+      if (event.key === "Escape") { event.preventDefault(); close(); return; }
+      if (event.key !== "Tab") return;
+      const focusable = [...dialog.querySelectorAll("button, a[href], [tabindex]:not([tabindex='-1'])")].filter((el) => !el.disabled && !el.hidden && el.getClientRects().length);
+      if (!focusable.length) return;
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
   }
 
   render(false);
