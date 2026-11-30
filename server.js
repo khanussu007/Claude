@@ -424,7 +424,26 @@ async function handleApi(req, res, pathname) {
   return json(res, 404, { ok: false, error: "API route not found." });
 }
 
-function injectPublicContent(html) {
+
+// Writes the correct hero/profile photo into the served HTML so the browser never
+// paints the bundled placeholder before JS applies the CMS photo.
+function resolveProfileHtml(html, content, page) {
+  const isHome = /(^|\/)(index\.html)?$/.test(page);
+  const isAbout = /(^|\/)about\.html$/.test(page);
+  if (!isHome && !isAbout) return html;
+  const g = (content && content.global) || {};
+  const ytId = (u) => { const m = String(u || "").match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([\w-]{11})/); return m ? m[1] : ""; };
+  const wantsVideo = isAbout ? g.aboutMediaType === "video" && ytId(g.aboutVideoUrl) : g.homeMediaType !== "photo" && ytId(g.homeVideoUrl);
+  const PLACEHOLDER = "assets/images/usman-headshot-placeholder.webp";
+  const raw = String(isAbout ? (g.aboutPhoto || g.profilePhoto) : g.profilePhoto || "").trim();
+  const photo = /^\/?assets\/[a-zA-Z0-9_/.-]+\.(?:svg|png|jpe?g|webp|gif)$/i.test(raw) ? raw.replace(/^\//, "") : PLACEHOLDER;
+  const src = wantsVideo ? "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" : "/" + photo;
+  return html
+    .replace(/<link rel="preload" href="assets\/images\/usman-headshot-placeholder\.webp"[^>]*>/, () => (wantsVideo ? "" : `<link rel="preload" href="${src}" as="image" fetchpriority="high">`))
+    .replace(/<img src="assets\/images\/usman-headshot-placeholder\.webp"/, () => `<img data-profile-image="true" src="${src}"`);
+}
+
+function injectPublicContent(html, page = "index.html") {
   const safeJson = JSON.stringify(publicContent())
     .replace(/</g, "\\u003c")
     .replace(/>/g, "\\u003e")
@@ -432,14 +451,14 @@ function injectPublicContent(html) {
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
   const theme = String(siteContent.global?.theme || "charcoal-orange").replace(/[^a-z-]/g, "");
-  return html
+  return resolveProfileHtml(html, siteContent, page)
     .replace("<!-- SITE_CONTENT -->", `<script>window.__SITE_CONTENT__=${safeJson};</script>`)
     .replace('data-theme="charcoal-orange"', `data-theme="${theme}"`);
 }
 
 async function serveHtml(res, file, inject = false, head = false) {
   let html = await fsp.readFile(file, "utf8");
-  if (inject) html = injectPublicContent(html);
+  if (inject) html = injectPublicContent(html, path.basename(file));
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": Buffer.byteLength(html) });
   res.end(head ? "" : html);
 }
@@ -456,7 +475,7 @@ async function serveAsset(res, pathname, head = false) {
     if (!stat.isFile()) return text(res, 404, "Not found");
     res.setHeader("Content-Type", MIME[extension]);
     res.setHeader("Content-Length", stat.size);
-    res.setHeader("Cache-Control", extension === ".html" ? "no-store" : "public, max-age=3600");
+    res.setHeader("Cache-Control", file.startsWith(UPLOAD_DIR + path.sep) || file.includes(path.sep + "fonts" + path.sep) ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate");
     if (head) { res.writeHead(200); return res.end(); }
     fs.createReadStream(file).pipe(res);
   } catch {

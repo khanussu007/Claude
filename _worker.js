@@ -343,7 +343,26 @@ function publicView(content) {
   return { ...content, global: restGlobal };
 }
 
-function injectContent(html, content) {
+
+// Writes the correct hero/profile photo into the served HTML so the browser never
+// paints the bundled placeholder before JS applies the CMS photo.
+function resolveProfileHtml(html, content, page) {
+  const isHome = /(^|\/)(index\.html)?$/.test(page);
+  const isAbout = /(^|\/)about\.html$/.test(page);
+  if (!isHome && !isAbout) return html;
+  const g = (content && content.global) || {};
+  const ytId = (u) => { const m = String(u || "").match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([\w-]{11})/); return m ? m[1] : ""; };
+  const wantsVideo = isAbout ? g.aboutMediaType === "video" && ytId(g.aboutVideoUrl) : g.homeMediaType !== "photo" && ytId(g.homeVideoUrl);
+  const PLACEHOLDER = "assets/images/usman-headshot-placeholder.webp";
+  const raw = String(isAbout ? (g.aboutPhoto || g.profilePhoto) : g.profilePhoto || "").trim();
+  const photo = /^\/?assets\/[a-zA-Z0-9_/.-]+\.(?:svg|png|jpe?g|webp|gif)$/i.test(raw) ? raw.replace(/^\//, "") : PLACEHOLDER;
+  const src = wantsVideo ? "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" : "/" + photo;
+  return html
+    .replace(/<link rel="preload" href="assets\/images\/usman-headshot-placeholder\.webp"[^>]*>/, () => (wantsVideo ? "" : `<link rel="preload" href="${src}" as="image" fetchpriority="high">`))
+    .replace(/<img src="assets\/images\/usman-headshot-placeholder\.webp"/, () => `<img data-profile-image="true" src="${src}"`);
+}
+
+function injectContent(html, content, pathname = "/") {
   const tracking = (content.global && content.global.tracking) || {};
   const safe = JSON.stringify(publicView(content))
     .replace(/</g, "\\u003c")
@@ -354,7 +373,7 @@ function injectContent(html, content) {
 
   const theme = String(content.global?.theme || "charcoal-orange").replace(/[^a-z-]/g, "");
   const script = `<script>window.__SITE_CONTENT__=${safe};</script>`;
-  let out = html.replace("<!-- SITE_CONTENT -->", () => script)
+  let out = resolveProfileHtml(html, content, pathname).replace("<!-- SITE_CONTENT -->", () => script)
     .replace('data-theme="charcoal-orange"', () => `data-theme="${theme}"`);
   const head = typeof tracking.headCode === "string" ? tracking.headCode.trim() : "";
   const bodyStart = typeof tracking.bodyStartCode === "string" ? tracking.bodyStartCode.trim() : "";
@@ -373,7 +392,7 @@ async function serveStatic(request, env, pathname, content = null) {
 
   const isHtml = /\.html$/.test(pathname) || pathname === "/";
   if (isHtml && content) {
-    return new Response(injectContent(await response.text(), content), {
+    return new Response(injectContent(await response.text(), content, pathname), {
       status: 200,
       headers: {
         ...headersBase(),
@@ -393,7 +412,10 @@ async function serveStatic(request, env, pathname, content = null) {
     headers.set("Content-Security-Policy", CSP_ADMIN);
   }
   if (pathname.startsWith("/assets/")) {
-    headers.set("Cache-Control", /\.(css|js)$/.test(pathname) ? "public, max-age=0, must-revalidate" : "public, max-age=604800");
+    headers.set("Cache-Control",
+      pathname.startsWith("/assets/uploads/") || pathname.startsWith("/assets/fonts/") ? "public, max-age=31536000, immutable"
+      : /\.(css|js|webp|png|jpe?g|svg|gif)$/.test(pathname) ? "public, max-age=0, must-revalidate"
+      : "public, max-age=604800");
   }
 
   return new Response(request.method === "HEAD" ? null : response.body, {
@@ -641,7 +663,7 @@ export default {
                   ...headersBase(),
                   "Content-Type": saved.type || "application/octet-stream",
                   "Content-Security-Policy": "default-src 'none'; sandbox",
-                  "Cache-Control": "public, max-age=86400"
+                  "Cache-Control": "public, max-age=31536000, immutable"
                 }
               });
             } catch (error) {
