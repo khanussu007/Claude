@@ -9,7 +9,7 @@
   const routes = {
     dashboard: "Dashboard", global: "Global Settings", home: "Home Page", portfolio: "Portfolio",
     about: "About", services: "Services", achievements: "Awards & Achievements", contact: "Contact",
-    whyChoose: "Why Choose Us", howWork: "How We Work", media: "Images / Media", seo: "SEO & Tracking", theme: "Theme Settings", settings: "Admin Settings"
+    whyChoose: "Why Choose Us", howWork: "How We Work", media: "Images / Media", seo: "SEO & Tracking", theme: "Theme Settings", settings: "Admin Settings", maintenance: "Maintenance & Cleanup"
   };
   const themeNames = { "charcoal-orange": "Charcoal Orange", "midnight-blue": "Midnight Blue", "slate-purple": "Slate Purple", "emerald-dark": "Emerald Dark", "premium-navy-gold": "Premium Navy & Gold" };
   let categoryOptions = [["website", "Website Design"], ["landing", "Landing Pages"], ["marketing", "Digital Marketing & Lead Generation"]];
@@ -504,7 +504,9 @@
       ${panel("Session & security", "Use a unique password with at least eight characters.", `<div class="security-note"><strong>CHANGE THIS PASSWORD BEFORE THE WEBSITE GOES LIVE.</strong><br>Never place Admin credentials in public JavaScript or page content. Logout destroys the current server-side session; changing credentials signs out other active sessions.</div><br><button class="admin-button admin-button--danger" type="button" id="settings-logout">Logout of Admin Panel</button>`)}`;
   }
 
-  const views = { dashboard: dashboardView, global: globalView, home: homeView, whyChoose: whyChooseView, howWork: howWorkView, portfolio: portfolioView, about: aboutView, services: servicesView, achievements: achievementsView, contact: contactView, seo: seoView, media: mediaView, theme: themeView, settings: settingsView };
+  const views = { dashboard: dashboardView, global: globalView, home: homeView, whyChoose: whyChooseView, howWork: howWorkView, portfolio: portfolioView, about: aboutView, services: servicesView, achievements: achievementsView, contact: contactView, seo: seoView, media: mediaView, theme: themeView, settings: settingsView, maintenance: () => window.AdminMaintenance.view() };
+
+  window.AdminMaintenance && window.AdminMaintenance.init({ getDirty: () => dirty, toast, setContent: (next) => { content = next; dirty = false; updateDirtyUI(); } });
 
   function updateDirtyUI() {
     document.querySelectorAll("[data-save]").forEach((button) => { button.disabled = !dirty || saving; });
@@ -550,6 +552,7 @@ function render() {
     app.innerHTML = `<div class="route-enter">${views[route]()}</div>`;
     if (route === "whyChoose") setupWhyChooseUI();
     if (route === "howWork") setupHowWorkUI();
+    if (route === "maintenance") window.AdminMaintenance.mount(app);
 
     document.querySelector("#default-password-banner").hidden = !session.defaultPassword;
 
