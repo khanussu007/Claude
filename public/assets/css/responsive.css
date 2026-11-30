@@ -14,7 +14,7 @@
 
 :root {
   --gutter: clamp(16px, 4.6vw, 32px);
-  --section-y: clamp(56px, 8vw, 104px);
+  --section-y: clamp(36px, 5vw, 64px);
   --header-h: 64px;
   --radius-card: 18px;
   --radius-btn: 12px;
@@ -220,10 +220,18 @@ p, li, blockquote { text-wrap: pretty; }
    ===================================================================== */
 :root .section { padding: var(--section-y) 0; }
 :root .services-section { padding-bottom: var(--section-y); }
+:root .section-heading { margin-bottom: 32px; gap: 20px; }
+:root .brands-section { padding-bottom: var(--section-y); }
+:root .contact-section { padding-bottom: var(--section-y); }
+/* Desktop hero: no full-viewport stretch, trimmed padding (header offset kept) */
+@media (min-width: 961px) {
+  :root .hero { min-height: min(100svh, 720px); padding: 120px 0 84px; }
+  :root .hero-grid { gap: 56px; }
+}
 
 @media (max-width: 760px) {
   :root .section { padding: var(--section-y) 0; }
-  :root .section-heading { gap: 12px; margin-bottom: 28px; align-items: flex-start; }
+  :root .section-heading { gap: 12px; margin-bottom: 22px; align-items: flex-start; }
   :root .section-heading .eyebrow { margin-bottom: 10px; }
   :root .section-heading h2 { font-size: var(--fs-h2); line-height: 1.18; }
   :root .section-intro { max-width: 60ch; padding-bottom: 0; line-height: 1.7; }
@@ -231,7 +239,7 @@ p, li, blockquote { text-wrap: pretty; }
 }
 
 @media (min-width: 761px) and (max-width: 960px) {
-  :root .section-heading { align-items: flex-start; flex-direction: column; gap: 14px; margin-bottom: 32px; }
+  :root .section-heading { align-items: flex-start; flex-direction: column; gap: 12px; margin-bottom: 26px; }
   :root .section-heading--center { align-items: center; }
   :root .section-intro { max-width: 62ch; padding-bottom: 0; }
 }
@@ -242,7 +250,7 @@ p, li, blockquote { text-wrap: pretty; }
    481–640 three compact columns, centred
    <=480  a tidy list: big number left, label right — no 400px-tall stack
    ===================================================================== */
-:root .stats-section { padding-top: 0; margin-top: 20px; }
+:root .stats-section { padding-top: 0; margin-top: 12px; }
 :root .stats-panel { border-radius: var(--radius-card); box-shadow: var(--card-shadow); }
 :root .stat-number { font-size: clamp(2.25rem, 1.4rem + 3vw, 3.5rem); }
 :root .stat-number sup { font-size: clamp(1.1rem, 0.9rem + 1vw, 1.5rem); }
@@ -350,6 +358,7 @@ p, li, blockquote { text-wrap: pretty; }
   height: auto;
   aspect-ratio: 4 / 5;
   object-fit: cover;
+  object-position: center 20%;
   border-radius: 18px;
 }
 :root .testimonial-card:has(.client-avatar-image) .client-row > div { grid-area: person; margin-top: 22px; min-width: 0; }

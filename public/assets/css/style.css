@@ -816,56 +816,9 @@ main,
   50% { transform: translateY(4px); }
 }
 
-.js [data-hero] {
-  animation: heroEnter 0.9s var(--ease) both;
-  animation-delay: calc(0.1s + var(--hero-order) * 0.09s);
-}
-
-.js [data-hero-photo] .profile-frame {
-  animation: photoReveal 1.35s var(--ease) 0.28s both;
-}
-
+/* Hero content is visible immediately: no entrance animation, no delay. */
 .js [data-hero-photo] .profile-chip {
-  animation: chipAppear 0.8s var(--ease) 1.05s both, chipFloat 6s ease-in-out 1.9s infinite alternate;
-}
-
-@keyframes heroEnter {
-  from { opacity: 0; transform: translateY(24px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes photoReveal {
-  from { opacity: 0; clip-path: inset(0 0 100% 0 round 30px); transform: translateY(22px); }
-  to { opacity: 1; clip-path: inset(0 0 0 0 round 30px); transform: translateY(0); }
-}
-
-@keyframes chipAppear {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* Scroll reveals */
-.js .reveal {
-  opacity: 0;
-  transform: translateY(34px);
-  transition: opacity 0.9s var(--ease), transform 0.9s var(--ease);
-}
-
-.js .reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.js [data-reveal-group] .reveal-child {
-  opacity: 0;
-  transform: translateY(22px);
-  transition: opacity 0.75s var(--ease), transform 0.75s var(--ease);
-  transition-delay: calc(var(--reveal-index, 0) * 90ms + 120ms);
-}
-
-.js [data-reveal-group].is-visible .reveal-child {
-  opacity: 1;
-  transform: translateY(0);
+  animation: chipFloat 6s ease-in-out infinite alternate;
 }
 
 /* Stats */
@@ -1089,6 +1042,7 @@ main,
 }
 
 .project-card {
+  cursor: pointer;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 22px;
@@ -1106,14 +1060,17 @@ main,
 .project-media {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 3 / 2;
+  aspect-ratio: 16 / 10;
   background: #171b21;
 }
 
 .project-media img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: top center;
+  transform-origin: top center;
   transition: transform 0.8s var(--ease), filter 0.5s ease;
 }
 
@@ -2160,7 +2117,7 @@ button, .button, .nav-link { -webkit-tap-highlight-color: transparent; }
   padding: 13px 20px; border-radius: 999px; background: #25d366; color: #fff; font-weight: 700; font-size: .95rem; text-decoration: none;
   box-shadow: 0 10px 26px rgba(0, 0, 0, .3);
   transition: transform .4s cubic-bezier(.22, 1, .36, 1), box-shadow .4s ease;
-  animation: fx-wa-in .7s cubic-bezier(.22, 1, .36, 1) 1.2s both;
+  animation: fx-wa-in .25s ease-out .3s both;
 }
 .fx-wa::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgba(37, 211, 102, .6);
