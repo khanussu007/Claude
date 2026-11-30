@@ -134,6 +134,79 @@ function ensureInit(env) {
 }
 
 // Repair tag lists that were saved as a single string by older admin builds.
+// ---- Why Choose Us (home.whyChoose): sanitise everything an admin can type, then cap lengths ----
+const WHY_ICONS = ["target", "chart", "users", "funnel", "layers", "refresh", "phone", "chat", "shield", "spark", "search", "globe", "rocket", "mail", "clock", "check"];
+function wcText(v, max) { return String(v ?? "").replace(/<[^>]*>/g, "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max); }
+function wcLink(v, fallback) {
+  const s = String(v ?? "").trim();
+  if (!s) return fallback;
+  if (/^\s*(javascript|data|vbscript):/i.test(s)) return fallback;
+  return /^(https?:\/\/|mailto:|tel:|\/|#|[a-z0-9_\-./?=&#%]+$)/i.test(s) ? s.slice(0, 300) : fallback;
+}
+function wcImage(v) { const s = String(v ?? "").trim(); return /^(\/?assets\/|https:\/\/)/i.test(s) && !s.includes("..") && s.length <= 400 ? s : ""; }
+function wcColor(v) { const s = String(v ?? "").trim(); return /^#[0-9a-f]{3,8}$/i.test(s) ? s : ""; }
+function wcPick(v, list, fallback) { return list.includes(v) ? v : fallback; }
+function normalizeWhyChoose(raw) {
+  const base = initialContent.home.whyChoose;
+  const w = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : structuredClone(base);
+  const d = w.design && typeof w.design === "object" ? w.design : {};
+  const items = (Array.isArray(w.items) ? w.items : []).filter((x) => x && typeof x === "object").slice(0, 12)
+    .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+    .map((x, i) => ({
+      id: wcText(x.id, 60).replace(/[^a-zA-Z0-9_-]/g, "") || `why-${i + 1}`,
+      title: wcText(x.title, 140), description: wcText(x.description, 600),
+      icon: wcPick(x.icon, WHY_ICONS, "spark"), image: wcImage(x.image), visible: x.visible !== false, order: i + 1
+    }));
+  return {
+    visible: w.visible !== false,
+    layout: wcPick(w.layout, ["featured", "grid", "timeline"], "featured"),
+    eyebrow: wcText(w.eyebrow, 60), heading: wcText(w.heading, 140) || base.heading,
+    subheading: wcText(w.subheading, 200), description: wcText(w.description, 700),
+    items,
+    closingHeadline: wcText(w.closingHeadline, 200), closingText: wcText(w.closingText, 400),
+    ctaText: wcText(w.ctaText, 60), ctaLink: wcLink(w.ctaLink, "contact.html"),
+    design: {
+      bgColor: wcColor(d.bgColor), textColor: wcColor(d.textColor), cardColor: wcColor(d.cardColor),
+      spacing: wcPick(d.spacing, ["compact", "normal", "spacious"], "normal"),
+      iconStyle: wcPick(d.iconStyle, ["soft", "outline", "solid", "plain"], "soft"),
+      radius: wcPick(d.radius, ["small", "medium", "large"], "medium")
+    }
+  };
+}
+
+// ---- How We Work (home.howWeWork): same rules as Why Choose Us ----
+const HW_ICONS = ["search", "compass", "wrench", "rocket", "trending", "target", "users", "layers", "chart", "refresh", "chat", "phone", "shield", "globe", "spark", "clock", "check"];
+function normalizeHowWeWork(raw) {
+  const base = initialContent.home.howWeWork;
+  const w = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : structuredClone(base);
+  const d = w.design && typeof w.design === "object" ? w.design : {};
+  const steps = (Array.isArray(w.steps) ? w.steps : []).filter((x) => x && typeof x === "object").slice(0, 10)
+    .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+    .map((x, i) => ({
+      id: wcText(x.id, 60).replace(/[^a-zA-Z0-9_-]/g, "") || `hw-${i + 1}`,
+      number: wcText(x.number, 8), label: wcText(x.label, 40),
+      title: wcText(x.title, 140), description: wcText(x.description, 600),
+      activities: (Array.isArray(x.activities) ? x.activities : []).map((a) => wcText(a, 160)).filter(Boolean).slice(0, 8),
+      icon: wcPick(x.icon, HW_ICONS, "spark"), image: wcImage(x.image), visible: x.visible !== false, order: i + 1
+    }));
+  return {
+    visible: w.visible !== false,
+    layout: wcPick(w.layout, ["horizontal", "vertical"], "horizontal"),
+    eyebrow: wcText(w.eyebrow, 60), heading: wcText(w.heading, 140) || base.heading,
+    subheading: wcText(w.subheading, 200), description: wcText(w.description, 700),
+    steps,
+    closingHeadline: wcText(w.closingHeadline, 200), closingText: wcText(w.closingText, 400),
+    ctaText: wcText(w.ctaText, 60), ctaLink: wcLink(w.ctaLink, "contact.html"),
+    design: {
+      bgColor: wcColor(d.bgColor), textColor: wcColor(d.textColor),
+      indicatorStyle: wcPick(d.indicatorStyle, ["filled", "outline", "soft"], "filled"),
+      iconStyle: wcPick(d.iconStyle, ["soft", "outline", "solid", "plain"], "soft"),
+      spacing: wcPick(d.spacing, ["compact", "normal", "spacious"], "normal"),
+      animations: d.animations !== false
+    }
+  };
+}
+
 function normalizeContent(content) {
   if (content && content.global) {
     const t = content.global.tracking && typeof content.global.tracking === "object" ? content.global.tracking : {};
@@ -147,6 +220,8 @@ function normalizeContent(content) {
     content.home.sections.toolsEyebrow ??= initialContent.home.sections?.toolsEyebrow;
     content.home.sections.toolsDescription ??= initialContent.home.sections?.toolsDescription;
   }
+  if (content && content.home) content.home.whyChoose = normalizeWhyChoose(content.home.whyChoose);
+  if (content && content.home) content.home.howWeWork = normalizeHowWeWork(content.home.howWeWork);
   const pages = content && content.pageContent;
   if (!pages || typeof pages !== "object") return content;
   for (const page of Object.values(pages)) {
