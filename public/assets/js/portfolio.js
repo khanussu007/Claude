@@ -84,6 +84,10 @@
     clearTimeout(closeTimer);
     lastFocusedElement = document.activeElement;
     lightboxIsOpen = true;
+    fields.image.closest(".lightbox-media")?.classList.remove("is-zoomed");
+    fields.image.removeAttribute("width"); fields.image.removeAttribute("height");
+    fields.image.decoding = "async";
+    fields.image.title = "Click to view full size";
     fields.image.src = Site.safeImage(project.image, "assets/projects/nexa-properties.svg");
     fields.image.alt = project.alt || project.title;
     fields.category.textContent = Site.categoryLabels[project.category] || project.category;
@@ -117,6 +121,8 @@
     const card = event.target.closest("[data-project-id]");
     if (card) openLightbox(projectMap.get(card.dataset.projectId));
   });
+  fields.image?.addEventListener("click", () => fields.image.closest(".lightbox-media")?.classList.toggle("is-zoomed"));
+
   lightbox?.addEventListener("click", (event) => {
     if (event.target.closest("[data-lightbox-close]")) closeLightbox();
   });

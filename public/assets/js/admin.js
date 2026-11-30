@@ -776,14 +776,22 @@ function render() {
       element.src = original;
     });
     // Limit by width (sharp on retina) and a generous height cap, so tall full-page screenshots are not shrunk to a thin strip.
-    const maxWidth = 1800, maxHeight = 12000;
+    const maxWidth = 2560, maxHeight = 12000;
     const scale = Math.min(1, maxWidth / image.naturalWidth, maxHeight / image.naturalHeight);
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext("2d", { alpha: true });
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/webp", 0.84);
+    // High quality first; only step down if the file would exceed the 7 MB server limit.
+    let output = canvas.toDataURL("image/webp", 0.95);
+    for (const quality of [0.9, 0.84, 0.78]) {
+      if (output.length <= 9000000) break;
+      output = canvas.toDataURL("image/webp", quality);
+    }
+    return output;
   }
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
