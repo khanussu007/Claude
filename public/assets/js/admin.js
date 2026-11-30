@@ -9,7 +9,7 @@
   const routes = {
     dashboard: "Dashboard", global: "Global Settings", home: "Home Page", portfolio: "Portfolio",
     about: "About", services: "Services", achievements: "Awards & Achievements", contact: "Contact",
-    media: "Images / Media", seo: "SEO & Tracking", theme: "Theme Settings", settings: "Admin Settings"
+    whyChoose: "Why Choose Us", howWork: "How We Work", media: "Images / Media", seo: "SEO & Tracking", theme: "Theme Settings", settings: "Admin Settings"
   };
   const themeNames = { "charcoal-orange": "Charcoal Orange", "midnight-blue": "Midnight Blue", "slate-purple": "Slate Purple", "emerald-dark": "Emerald Dark", "premium-navy-gold": "Premium Navy & Gold" };
   let categoryOptions = [["website", "Website Design"], ["landing", "Landing Pages"], ["marketing", "Digital Marketing & Lead Generation"]];
@@ -225,6 +225,168 @@
       ${panel("Closing CTA", "Edit the final Home Page call to action.", `<div class="form-grid">${field("CTA button text", "home.sections.ctaText", home.sections.ctaText)}${field("CTA destination", "home.sections.ctaLink", home.sections.ctaLink)}</div>`)}`;
   }
 
+
+  /* ---------- Why Choose Us (Website Sections) ---------- */
+  let wcPreviewMode = "desktop";
+  let wcPreviewTimer = null;
+  let wcDragIndex = -1;
+  let wcDragCollection = "";
+  let hwPreviewMode = "desktop";
+  let hwPreviewTimer = null;
+  const HW = "home.howWeWork";
+  const WC = "home.whyChoose";
+  function whyChooseView() {
+    const w = content.home.whyChoose;
+    const d = w.design || {};
+    const iconOptions = window.WhyChoose.iconNames.map((name) => [name, name.charAt(0).toUpperCase() + name.slice(1)]);
+    const itemBody = (item, i) => `<div class="form-grid">
+      ${field("Title", `${WC}.items.${i}.title`, item.title, { required: true, full: true })}
+      ${field("Description", `${WC}.items.${i}.description`, item.description, { textarea: true, rows: 3, full: true })}
+      ${field("Icon", `${WC}.items.${i}.icon`, item.icon || "spark", { options: iconOptions })}
+      ${checkbox("Show this item", `${WC}.items.${i}.visible`, item.visible !== false, "Turn off to hide it without deleting.")}
+      ${imageField("Optional image (replaces the small illustration)", `${WC}.items.${i}.image`, item.image || "", `${WC}.items.${i}.image`, true)}
+    </div>`;
+    return `${heading("Why Choose Us", "Edit the Why Choose Us section shown on the Home page. Check the preview, then press Save Changes to publish.")}
+      ${panel("Live preview", "Shows your unsaved edits the way visitors will see them.", `<div class="wc-preview-tools">
+        <button class="admin-button admin-button--small${wcPreviewMode === "desktop" ? " admin-button--primary" : ""}" type="button" data-action="wc-preview-mode" data-mode="desktop">Desktop</button>
+        <button class="admin-button admin-button--small${wcPreviewMode === "mobile" ? " admin-button--primary" : ""}" type="button" data-action="wc-preview-mode" data-mode="mobile">Mobile</button>
+        <button class="admin-button admin-button--small admin-button--ghost" type="button" data-action="wc-preview-refresh">Refresh preview</button>
+      </div><div class="wc-preview-wrap" data-mode="${wcPreviewMode}"><iframe id="wc-preview" class="wc-preview-frame" title="Why Choose Us preview"></iframe></div>`)}
+      ${panel("Visibility & layout", "Hide the whole section or switch its layout style.", `<div class="form-grid">
+        ${checkbox("Show this section on the website", `${WC}.visible`, w.visible !== false, "Turn off to hide the section without deleting anything.")}
+        ${field("Layout style", `${WC}.layout`, w.layout || "featured", { options: [["featured", "Featured card + process steps (recommended)"], ["grid", "Even grid"], ["timeline", "Vertical timeline"]] })}
+      </div>`)}
+      ${panel("Section heading", "The text above the differentiators.", `<div class="form-grid">
+        ${field("Small label above heading", `${WC}.eyebrow`, w.eyebrow)}${field("Main heading", `${WC}.heading`, w.heading, { required: true })}
+        ${field("Subheading", `${WC}.subheading`, w.subheading, { full: true })}
+        ${field("Supporting text", `${WC}.description`, w.description, { textarea: true, rows: 4, full: true })}
+      </div>`)}
+      ${listPanel("Differentiators", "Drag the ⋮⋮ handle (or use the ↑ ↓ buttons) to reorder. The first item is shown as the large featured card.", `${WC}.items`, (item, index) => editorCard(`${WC}.items`, index, item.title, item.visible !== false ? "Visible on website" : "Hidden", itemBody(item, index), [{ label: item.visible !== false ? "Visible" : "Hidden", accent: item.visible !== false }]), "Add Item")}
+      ${panel("Closing call to action", "The headline and button shown below the differentiators.", `<div class="form-grid">
+        ${field("Closing headline", `${WC}.closingHeadline`, w.closingHeadline, { full: true })}
+        ${field("Closing text", `${WC}.closingText`, w.closingText, { textarea: true, rows: 3, full: true })}
+        ${field("Button text", `${WC}.ctaText`, w.ctaText)}${field("Button link", `${WC}.ctaLink`, w.ctaLink, { help: "A page like contact.html, a full https:// link, #section, tel: or mailto:" })}
+      </div>`)}
+      ${panel("Design controls", "Defaults follow your selected theme. Leave a colour empty to keep the theme colour.", `<div class="form-grid form-grid--three">
+        ${field("Background colour", `${WC}.design.bgColor`, d.bgColor || "", { help: "Hex, e.g. #f5f5f3" })}${field("Text colour", `${WC}.design.textColor`, d.textColor || "", { help: "Hex, e.g. #111b26" })}${field("Card background", `${WC}.design.cardColor`, d.cardColor || "", { help: "Hex, e.g. #ffffff" })}
+        ${field("Section spacing", `${WC}.design.spacing`, d.spacing || "normal", { options: [["compact", "Compact"], ["normal", "Normal"], ["spacious", "Spacious"]] })}
+        ${field("Icon style", `${WC}.design.iconStyle`, d.iconStyle || "soft", { options: [["soft", "Soft tint"], ["outline", "Outline"], ["solid", "Solid"], ["plain", "Plain"]] })}
+        ${field("Corner radius", `${WC}.design.radius`, d.radius || "medium", { options: [["small", "Small"], ["medium", "Medium"], ["large", "Large"]] })}
+      </div>`)}`;
+  }
+  function refreshWhyPreview() {
+    const frame = document.querySelector("#wc-preview");
+    if (!frame || !window.WhyChoose || !content?.home?.whyChoose) return;
+    const theme = String(content.global?.theme || "premium-navy-gold").replace(/[^a-z-]/g, "");
+    frame.onload = () => { try { frame.style.height = Math.max(320, frame.contentDocument.documentElement.scrollHeight) + "px"; } catch (error) { /* ignore */ } };
+    frame.srcdoc = `<!doctype html><html lang="en" data-theme="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/assets/css/style.css"><link rel="stylesheet" href="/assets/css/themes.css"><link rel="stylesheet" href="/assets/css/responsive.css"><link rel="stylesheet" href="/assets/css/playbook-style.css"><link rel="stylesheet" href="/assets/css/why-choose.css"></head><body class="home-page" style="margin:0;background:var(--bg)"><main>${window.WhyChoose.sectionHTML(content.home.whyChoose, { preview: true })}</main></body></html>`;
+  }
+  function addDragHandles(collection) {
+    app.querySelectorAll(`[data-action="move"][data-collection="${collection}"]`).forEach((btn) => {
+      const row = btn.closest(".editor-row");
+      if (!row || row.querySelector(".wc-drag")) return;
+      row.dataset.wcIndex = btn.dataset.index; row.dataset.wcCollection = collection;
+      row.insertAdjacentHTML("afterbegin", `<button class="wc-drag" type="button" draggable="true" data-index="${btn.dataset.index}" data-collection="${collection}" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</button>`);
+    });
+  }
+  function addDragHandles(collection) {
+    app.querySelectorAll(`[data-action="move"][data-collection="${collection}"]`).forEach((btn) => {
+      const row = btn.closest(".editor-row");
+      if (!row || row.querySelector(".wc-drag")) return;
+      row.dataset.wcIndex = btn.dataset.index; row.dataset.wcCollection = collection;
+      row.insertAdjacentHTML("afterbegin", `<button class="wc-drag" type="button" draggable="true" data-index="${btn.dataset.index}" data-collection="${collection}" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</button>`);
+    });
+  }
+  function setupWhyChooseUI() { addDragHandles(`${WC}.items`); refreshWhyPreview(); }
+  function setupHowWorkUI() { addDragHandles(`${HW}.steps`); refreshHowPreview(); }
+  app.addEventListener("input", (event) => {
+    if (!event.target.matches("[data-path]")) return;
+    if (route === "whyChoose") { clearTimeout(wcPreviewTimer); wcPreviewTimer = setTimeout(refreshWhyPreview, 250); }
+    if (route === "howWork") { clearTimeout(hwPreviewTimer); hwPreviewTimer = setTimeout(refreshHowPreview, 250); }
+  });
+  app.addEventListener("dragstart", (event) => {
+    const handle = event.target.closest?.(".wc-drag"); if (!handle) return;
+    const row = handle.closest(".editor-row"); wcDragIndex = Number(handle.dataset.index); wcDragCollection = handle.dataset.collection;
+    event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", String(wcDragIndex));
+    try { event.dataTransfer.setDragImage(row, 24, 24); } catch (error) { /* ignore */ }
+    row.classList.add("is-dragging");
+  });
+  app.addEventListener("dragover", (event) => {
+    if (wcDragIndex < 0) return; const row = event.target.closest?.(".editor-row[data-wc-index]"); if (!row || row.dataset.wcCollection !== wcDragCollection) return;
+    event.preventDefault(); app.querySelectorAll(".wc-drop").forEach((r) => r.classList.remove("wc-drop")); row.classList.add("wc-drop");
+  });
+  app.addEventListener("drop", (event) => {
+    if (wcDragIndex < 0) return; const row = event.target.closest?.(".editor-row[data-wc-index]"); if (!row || row.dataset.wcCollection !== wcDragCollection) return;
+    event.preventDefault(); const to = Number(row.dataset.wcIndex); const items = get(wcDragCollection);
+    if (Array.isArray(items) && to !== wcDragIndex && items[wcDragIndex]) {
+      const [moved] = items.splice(wcDragIndex, 1); items.splice(to, 0, moved);
+      syncOrder(wcDragCollection); openCollection = wcDragCollection; openIndex = to; markDirty(); render();
+    }
+    wcDragIndex = -1;
+  });
+  app.addEventListener("dragend", () => { wcDragIndex = -1; app.querySelectorAll(".is-dragging,.wc-drop").forEach((r) => r.classList.remove("is-dragging", "wc-drop")); });
+
+
+  /* ---------- How We Work (Website Sections) ---------- */
+  function howWorkView() {
+    const w = content.home.howWeWork;
+    const d = w.design || {};
+    const iconOptions = window.HowWeWork.iconNames.map((name) => [name, name.charAt(0).toUpperCase() + name.slice(1)]);
+    const stepBody = (step, i) => `<div class="form-grid">
+      ${field("Step number", `${HW}.steps.${i}.number`, step.number || "", { help: "Shown as “Step 01”. Leave empty to number automatically." })}${field("Short label", `${HW}.steps.${i}.label`, step.label || "", { help: "For example Discover" })}
+      ${field("Title", `${HW}.steps.${i}.title`, step.title, { required: true, full: true })}
+      ${field("Description", `${HW}.steps.${i}.description`, step.description, { textarea: true, rows: 3, full: true })}
+      ${field("Key activities", `${HW}.steps.${i}.activities`, (step.activities || []).join("\n"), { textarea: true, rows: 5, full: true, help: "One activity per line. Add a line to add an activity, delete a line to remove it." })}
+      ${field("Icon", `${HW}.steps.${i}.icon`, step.icon || "spark", { options: iconOptions })}
+      ${checkbox("Show this step", `${HW}.steps.${i}.visible`, step.visible !== false, "Turn off to hide it without deleting.")}
+      ${imageField("Optional illustration (shown beside the activities)", `${HW}.steps.${i}.image`, step.image || "", `${HW}.steps.${i}.image`, true)}
+    </div>`;
+    return `${heading("How We Work", "Edit the How We Work process section shown on the Home page, right after Why Choose Us. Check the preview, then press Save Changes to publish.")}
+      ${panel("Live preview", "Shows your unsaved edits. Click the steps in the preview to try the interaction.", `<div class="wc-preview-tools">
+        <button class="admin-button admin-button--small${hwPreviewMode === "desktop" ? " admin-button--primary" : ""}" type="button" data-action="hw-preview-mode" data-mode="desktop">Desktop</button>
+        <button class="admin-button admin-button--small${hwPreviewMode === "mobile" ? " admin-button--primary" : ""}" type="button" data-action="hw-preview-mode" data-mode="mobile">Mobile</button>
+        <button class="admin-button admin-button--small admin-button--ghost" type="button" data-action="hw-preview-refresh">Refresh preview</button>
+      </div><div class="wc-preview-wrap" data-mode="${hwPreviewMode}"><iframe id="hw-preview" class="wc-preview-frame" title="How We Work preview"></iframe></div>`)}
+      ${panel("Visibility & layout", "Hide the whole section or choose the timeline style.", `<div class="form-grid">
+        ${checkbox("Show this section on the website", `${HW}.visible`, w.visible !== false, "Turn off to hide the section without deleting anything.")}
+        ${field("Timeline layout", `${HW}.layout`, w.layout || "horizontal", { options: [["horizontal", "Horizontal on desktop, vertical on mobile (recommended)"], ["vertical", "Vertical on every screen"]] })}
+      </div>`)}
+      ${panel("Section heading", "The text above the timeline.", `<div class="form-grid">
+        ${field("Small label above heading", `${HW}.eyebrow`, w.eyebrow)}${field("Main heading", `${HW}.heading`, w.heading, { required: true })}
+        ${field("Subheading", `${HW}.subheading`, w.subheading, { full: true })}
+        ${field("Introductory description", `${HW}.description`, w.description, { textarea: true, rows: 4, full: true })}
+      </div>`)}
+      ${listPanel("Process steps", "Drag the ⋮⋮ handle (or use ↑ ↓) to reorder. Disabled steps stay saved but are hidden on the website.", `${HW}.steps`, (step, index) => editorCard(`${HW}.steps`, index, step.title, `${step.label || ""}${step.visible !== false ? "" : " · Hidden"}`, stepBody(step, index), [{ label: step.visible !== false ? "Visible" : "Hidden", accent: step.visible !== false }]), "Add Step")}
+      ${panel("Closing call to action", "The headline and button shown below the timeline.", `<div class="form-grid">
+        ${field("Closing headline", `${HW}.closingHeadline`, w.closingHeadline, { full: true })}
+        ${field("Closing description", `${HW}.closingText`, w.closingText, { textarea: true, rows: 3, full: true })}
+        ${field("Button text", `${HW}.ctaText`, w.ctaText)}${field("Button link", `${HW}.ctaLink`, w.ctaLink, { help: "A page like contact.html, a full https:// link, #section, tel: or mailto:" })}
+      </div>`)}
+      ${panel("Design controls", "Defaults follow your selected theme. Leave a colour empty to keep the theme colour.", `<div class="form-grid form-grid--three">
+        ${field("Background colour", `${HW}.design.bgColor`, d.bgColor || "", { help: "Hex, e.g. #f5f5f3" })}${field("Text colour", `${HW}.design.textColor`, d.textColor || "", { help: "Hex, e.g. #111b26" })}
+        ${field("Step indicator style", `${HW}.design.indicatorStyle`, d.indicatorStyle || "filled", { options: [["filled", "Filled"], ["outline", "Outline"], ["soft", "Soft tint"]] })}
+        ${field("Icon style", `${HW}.design.iconStyle`, d.iconStyle || "soft", { options: [["soft", "Soft tint"], ["outline", "Outline"], ["solid", "Solid"], ["plain", "Plain"]] })}
+        ${field("Section spacing", `${HW}.design.spacing`, d.spacing || "normal", { options: [["compact", "Compact"], ["normal", "Normal"], ["spacious", "Spacious"]] })}
+        ${checkbox("Enable animations", `${HW}.design.animations`, d.animations !== false, "Scroll and step-change animations.")}
+      </div>`)}`;
+  }
+  function refreshHowPreview() {
+    const frame = document.querySelector("#hw-preview");
+    if (!frame || !window.HowWeWork || !content?.home?.howWeWork) return;
+    const theme = String(content.global?.theme || "premium-navy-gold").replace(/[^a-z-]/g, "");
+    let prev = 0; try { prev = frame.contentDocument?.getElementById("hw-root")?._hw?.active || 0; } catch (error) { /* ignore */ }
+    frame.onload = () => {
+      try {
+        const win = frame.contentWindow; const doc = frame.contentDocument; const root = doc.getElementById("hw-root");
+        win.HowWeWork.mountInto(root, content.home.howWeWork, { preview: true });
+        if (prev) win.HowWeWork.setActive(root, prev);
+        const fit = () => { frame.style.height = Math.max(360, doc.documentElement.scrollHeight) + "px"; };
+        fit(); if (win.ResizeObserver) new win.ResizeObserver(fit).observe(doc.body);
+      } catch (error) { /* ignore */ }
+    };
+    frame.srcdoc = `<!doctype html><html lang="en" data-theme="${theme}" class="js"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/assets/css/style.css"><link rel="stylesheet" href="/assets/css/themes.css"><link rel="stylesheet" href="/assets/css/responsive.css"><link rel="stylesheet" href="/assets/css/playbook-style.css"><link rel="stylesheet" href="/assets/css/how-we-work.css"></head><body class="home-page" style="margin:0;background:var(--bg)"><main><section id="hw-root"></section></main><script src="/assets/js/how-we-work.js"></script></body></html>`;
+  }
+
   function portfolioView() {
     return `${heading("Portfolio", "Add, edit, delete and reorder projects. Enabled projects appear in Portfolio; featured projects also appear on Home.")}
       ${panel("Portfolio page copy", "All visible portfolio section labels and CTA copy.", `<div class="form-grid">${field("Hero eyebrow", "pageContent.portfolio.heroEyebrow", content.pageContent.portfolio.heroEyebrow)}${field("Hero heading", "pageContent.portfolio.heroTitle", content.pageContent.portfolio.heroTitle, { full: true })}${field("Hero copy", "pageContent.portfolio.heroCopy", content.pageContent.portfolio.heroCopy, { textarea: true, full: true })}${field("Hero tags (one per line)", "pageContent.portfolio.heroTags", (content.pageContent.portfolio.heroTags||[]).join("\n"), { textarea: true, rows: 3, full: true })}${field("Library eyebrow", "pageContent.portfolio.libraryEyebrow", content.pageContent.portfolio.libraryEyebrow)}${field("Library title", "pageContent.portfolio.libraryTitle", content.pageContent.portfolio.libraryTitle)}${field("Library introduction", "pageContent.portfolio.libraryIntro", content.pageContent.portfolio.libraryIntro || "", { textarea: true, full: true })}${field("CTA eyebrow", "pageContent.portfolio.ctaEyebrow", content.pageContent.portfolio.ctaEyebrow)}${field("CTA title", "pageContent.portfolio.ctaTitle", content.pageContent.portfolio.ctaTitle)}${field("CTA description", "pageContent.portfolio.ctaDescription", content.pageContent.portfolio.ctaDescription, { textarea: true, full: true })}${field("CTA text", "pageContent.portfolio.ctaText", content.pageContent.portfolio.ctaText)}${field("CTA URL", "pageContent.portfolio.ctaLink", content.pageContent.portfolio.ctaLink)}</div>`)}
@@ -342,7 +504,7 @@
       ${panel("Session & security", "Use a unique password with at least eight characters.", `<div class="security-note"><strong>CHANGE THIS PASSWORD BEFORE THE WEBSITE GOES LIVE.</strong><br>Never place Admin credentials in public JavaScript or page content. Logout destroys the current server-side session; changing credentials signs out other active sessions.</div><br><button class="admin-button admin-button--danger" type="button" id="settings-logout">Logout of Admin Panel</button>`)}`;
   }
 
-  const views = { dashboard: dashboardView, global: globalView, home: homeView, portfolio: portfolioView, about: aboutView, services: servicesView, achievements: achievementsView, contact: contactView, seo: seoView, media: mediaView, theme: themeView, settings: settingsView };
+  const views = { dashboard: dashboardView, global: globalView, home: homeView, whyChoose: whyChooseView, howWork: howWorkView, portfolio: portfolioView, about: aboutView, services: servicesView, achievements: achievementsView, contact: contactView, seo: seoView, media: mediaView, theme: themeView, settings: settingsView };
 
   function updateDirtyUI() {
     document.querySelectorAll("[data-save]").forEach((button) => { button.disabled = !dirty || saving; });
@@ -386,6 +548,8 @@ function render() {
     });
 
     app.innerHTML = `<div class="route-enter">${views[route]()}</div>`;
+    if (route === "whyChoose") setupWhyChooseUI();
+    if (route === "howWork") setupHowWorkUI();
 
     document.querySelector("#default-password-banner").hidden = !session.defaultPassword;
 
@@ -416,6 +580,10 @@ function render() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
   function validateContent() {
+    const wcError = window.WhyChoose?.validate(content.home?.whyChoose);
+    if (wcError) throw new Error(wcError);
+    const hwError = window.HowWeWork?.validate(content.home?.howWeWork);
+    if (hwError) throw new Error(hwError);
     if (!content.global.websiteName.trim() || !content.home.name.trim()) throw new Error("Website name and Home name are required.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(content.contact.email)) throw new Error("Enter a valid contact email address.");
     const categoryIds = (content.portfolioCategories || []).map((item) => String(item.id || "").trim()).filter(Boolean);
@@ -459,6 +627,8 @@ function render() {
     if (collection === "home.stats") return { number: "0+", label: "New Statistic" };
     if (collection === "contact.socialLinks") return { id: uid("social"), platform: "other", label: "New Social Profile", icon: "link", url: "", visible: true, order: (content.contact.socialLinks?.length||0)+1 };
     if (collection === "global.navigationItems") return { id: uid("nav"), label: "New Link", destination: "index.html", visible: true, order: (content.global.navigationItems?.length||0)+1, newTab: false };
+    if (collection === "home.howWeWork.steps") return { id: uid("hw"), number: "", label: "New step", title: "New process step", description: "Describe what happens in this step.", activities: ["Add a key activity."], icon: "spark", image: "", visible: true, order: (content.home.howWeWork.steps?.length||0)+1 };
+    if (collection === "home.whyChoose.items") return { id: uid("why"), title: "New differentiator", description: "Describe this benefit in one or two sentences.", icon: "spark", image: "", visible: true, order: (content.home.whyChoose.items?.length||0)+1 };
     if (collection === "home.tools") return { id: uid("tool"), name: "New Tool", icon: "", websiteUrl: "", visible: true, order: (content.home.tools?.length||0)+1 };
     if (collection === "home.brands") return { id: uid("brand"), name: "New Brand", logo: "", websiteUrl: "", description: "", year: "", category: "", visible: true, order: (content.home.brands?.length||0)+1 };
     if (collection === "home.testimonials") return { id: uid("testimonial"), clientName: "New Client", clientPhoto: "", company: "", designation: "", text: "", rating: 5, projectService: "", date: "", verified: false, featured: false, enabled: true, order: (content.home.testimonials?.length||0)+1 };
@@ -529,6 +699,20 @@ function render() {
       cleanupDeletedItem(collection, removed);
       openCollection = ""; openIndex = -1;
       markDirty(); render();
+    } else if (action === "wc-preview-mode") {
+      wcPreviewMode = button.dataset.mode === "mobile" ? "mobile" : "desktop";
+      document.querySelector(".wc-preview-wrap")?.setAttribute("data-mode", wcPreviewMode);
+      document.querySelectorAll("[data-action=\"wc-preview-mode\"]").forEach((b) => b.classList.toggle("admin-button--primary", b.dataset.mode === wcPreviewMode));
+      setTimeout(refreshWhyPreview, 60);
+    } else if (action === "hw-preview-mode") {
+      hwPreviewMode = button.dataset.mode === "mobile" ? "mobile" : "desktop";
+      document.querySelector(".wc-preview-wrap")?.setAttribute("data-mode", hwPreviewMode);
+      document.querySelectorAll("[data-action=\"hw-preview-mode\"]").forEach((b) => b.classList.toggle("admin-button--primary", b.dataset.mode === hwPreviewMode));
+      setTimeout(refreshHowPreview, 60);
+    } else if (action === "hw-preview-refresh") {
+      refreshHowPreview();
+    } else if (action === "wc-preview-refresh") {
+      refreshWhyPreview();
     } else if (action === "choose-theme") {
       content.global.theme = button.dataset.theme;
       markDirty(); render();
@@ -635,7 +819,7 @@ function render() {
       let value = input.type === "checkbox" ? input.checked : input.value;
       if (input.type === "number") value = Number(value);
       if (/\.tags$/.test(input.dataset.path)) value = input.value.split(",").map((tag) => tag.trim()).filter(Boolean);
-      if (/(heroTags|perspectiveTags)$/.test(input.dataset.path)) value = input.value.split("\n").map((tag) => tag.trim()).filter(Boolean);
+      if (/(heroTags|perspectiveTags|activities)$/.test(input.dataset.path)) value = input.value.split("\n").map((tag) => tag.trim()).filter(Boolean);
       if (["about.careerJourney","contact.form.budgetOptions","pageContent.services.approachSteps","pageContent.contact.visitorJourney"].includes(input.dataset.path)) value = input.value.split("\n").map((stage) => stage.trim()).filter(Boolean);
       set(input.dataset.path, value);
       markDirty();
@@ -767,6 +951,10 @@ function render() {
       content = contentResult;
       normalizeTagFields(content);
       if (content.home && !Array.isArray(content.home.tools)) content.home.tools = [];
+      if (content.home && window.WhyChoose && (!content.home.whyChoose || typeof content.home.whyChoose !== "object")) content.home.whyChoose = window.WhyChoose.defaults();
+      if (content.home && window.HowWeWork && (!content.home.howWeWork || typeof content.home.howWeWork !== "object")) content.home.howWeWork = window.HowWeWork.defaults();
+      if (content.home?.howWeWork) { content.home.howWeWork.steps = Array.isArray(content.home.howWeWork.steps) ? content.home.howWeWork.steps : []; content.home.howWeWork.steps.forEach((s) => { if (!Array.isArray(s.activities)) s.activities = []; }); content.home.howWeWork.design = content.home.howWeWork.design || {}; }
+      if (content.home?.whyChoose) { content.home.whyChoose.items = Array.isArray(content.home.whyChoose.items) ? content.home.whyChoose.items : []; content.home.whyChoose.design = content.home.whyChoose.design || {}; }
       if (content.global && (!content.global.tracking || typeof content.global.tracking !== "object")) content.global.tracking = {};
       const requestedRoute = location.hash.slice(1);
       if (views[requestedRoute]) route = requestedRoute;
