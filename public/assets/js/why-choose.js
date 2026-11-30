@@ -105,15 +105,6 @@
     return "";
   }
 
-  let observer;
-  function watchReveals(root) {
-    const els = [...root.querySelectorAll(".wc-reveal")];
-    if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) { els.forEach((e) => e.classList.add("is-in")); return; }
-    observer?.disconnect();
-    observer = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("is-in"); observer.unobserve(e.target); } }), { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
-    els.forEach((e) => observer.observe(e));
-  }
-
   function mount() {
     const host = document.getElementById("why-choose");
     if (!host) return;
@@ -125,7 +116,6 @@
     holder.innerHTML = sectionHTML(cfg);
     const fresh = holder.firstElementChild;
     host.replaceWith(fresh);
-    watchReveals(fresh);
   }
 
   window.WhyChoose = { defaults, iconNames: ICON_NAMES, sectionHTML, validate, mount };

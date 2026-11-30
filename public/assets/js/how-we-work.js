@@ -69,15 +69,6 @@
     return `<div class="container"><div class="hw-head hw-reveal"><div>${w.eyebrow ? `<p class="eyebrow">${esc(w.eyebrow)}</p>` : ""}<h2 id="hw-title">${esc(w.heading)}</h2>${w.subheading ? `<p class="hw-sub">${esc(w.subheading)}</p>` : ""}</div>${w.description ? `<p class="hw-desc">${esc(w.description)}</p>` : ""}</div><div class="hw-timeline" data-mode="${mode}" style="--hw-n:${n};--hw-arrow:${((active + 0.5) / n) * 100}%"><ol class="hw-steps">${lis}</ol>${detail}</div>${closing}</div>`;
   }
 
-  let observer;
-  function watchReveals(root, on) {
-    const els = [...root.querySelectorAll(".hw-reveal")];
-    if (!on || !("IntersectionObserver" in window)) { els.forEach((e) => e.classList.add("is-in")); return; }
-    observer?.disconnect();
-    observer = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("is-in"); observer.unobserve(e.target); } }), { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
-    els.forEach((e) => observer.observe(e));
-  }
-
   function setActive(root, i, focus) {
     const st = root._hw; const steps = st.steps; if (i < 0 || i >= steps.length) return;
     st.active = i;
@@ -123,7 +114,6 @@
       });
       st.mq.addEventListener?.("change", () => render(root, root._hwCfg, root._hwOpts));
     }
-    watchReveals(root, anim && !opts.preview);
     return true;
   }
 
