@@ -10,6 +10,7 @@ const fs = require("node:fs");
 const fsp = fs.promises;
 const path = require("node:path");
 const crypto = require("node:crypto");
+const maint = require("./maintenance-core.js");
 const { promisify } = require("node:util");
 
 const scrypt = promisify(crypto.scrypt);
@@ -278,6 +279,158 @@ function queueContentSave(incoming) {
   return writeQueue;
 }
 
+
+// ---------- Maintenance & Cleanup (admin only) ----------
+const BACKUP_DIR = path.join(DATA_DIR, "backups");
+const MAINT_KEEP_BACKUPS = 10;
+const MAINT_TEMP_RE = /(?:\.tmp|\.temp|\.part)$|(?:^|[\\/])(?:\.DS_Store|Thumbs\.db)$/i;
+const MAINT_PAGES = ["/", "/index.html", "/about.html", "/portfolio.html", "/services.html", "/achievements.html", "/contact.html"];
+const PROTECTED_FILES = new Set(["content.json", "admin.json", "seed-content.json"]);
+
+async function maintBackups() {
+  let names = [];
+  try { names = await fsp.readdir(BACKUP_DIR); } catch (_) { return []; }
+  const rows = [];
+  for (const name of names.filter((n) => /^settings-[a-z0-9-]+\.json$/.test(n))) {
+    try {
+      const stat = await fsp.stat(path.join(BACKUP_DIR, name));
+      const meta = JSON.parse(await fsp.readFile(path.join(BACKUP_DIR, name), "utf8"));
+      rows.push({ id: name.replace(/\.json$/, ""), createdAt: meta.createdAt || stat.mtime.toISOString(), label: meta.label || "Settings backup", bytes: stat.size });
+    } catch (_) { /* unreadable backup files are left alone */ }
+  }
+  return rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+async function maintCreateBackup(content, label) {
+  await fsp.mkdir(BACKUP_DIR, { recursive: true });
+  const createdAt = new Date().toISOString();
+  const id = `settings-${Date.now().toString(36)}-${crypto.randomBytes(2).toString("hex")}`;
+  await atomicWrite(path.join(BACKUP_DIR, `${id}.json`), { createdAt, label, settings: maint.pickSettings(content) });
+  return { id, createdAt, label };
+}
+async function maintExists(p) {
+  try {
+    const file = path.join(PUBLIC_DIR, p);
+    if (!file.startsWith(path.join(PUBLIC_DIR, "assets") + path.sep)) return true;
+    return (await fsp.stat(file)).isFile();
+  } catch (error) { return error.code === "ENOENT" ? false : true; }
+}
+async function maintAnalyze(content) {
+  const refs = [...maint.collectImageRefs(content)];
+  const found = await Promise.all(refs.map(maintExists));
+  const missing = new Set(refs.filter((_, i) => !found[i]));
+  return maint.analyze(content, await readJson(SEED_FILE), { missing });
+}
+async function maintStorageScan() {
+  const candidates = [];
+  const tenMinutesAgo = Date.now() - 10 * 60 * 1000; // never touch an in-flight write
+  for (const dir of [DATA_DIR, UPLOAD_DIR, BACKUP_DIR]) {
+    let names = [];
+    try { names = await fsp.readdir(dir); } catch (_) { continue; }
+    for (const name of names) {
+      if (PROTECTED_FILES.has(name) || !MAINT_TEMP_RE.test(name)) continue;
+      const file = path.join(dir, name);
+      try {
+        const stat = await fsp.stat(file);
+        if (!stat.isFile() || stat.mtimeMs > tenMinutesAgo) continue;
+        candidates.push({ id: `file:${path.relative(DATA_DIR, file)}`, name: path.relative(path.dirname(DATA_DIR), file), kind: "Temporary / junk file", reason: "Leftover temporary file older than 10 minutes.", bytes: stat.size });
+      } catch (_) { /* vanished */ }
+    }
+  }
+  (await maintBackups()).slice(MAINT_KEEP_BACKUPS).forEach((b) => candidates.push({ id: `backup:${b.id}`, name: `data/backups/${b.id}.json`, kind: "Old settings backup", reason: `Older than the newest ${MAINT_KEEP_BACKUPS} backups.`, bytes: b.bytes }));
+  const used = maint.collectReferencedUploads(siteContent);
+  const protectedOrphans = [];
+  try {
+    for (const name of await fsp.readdir(UPLOAD_DIR)) {
+      if (MAINT_TEMP_RE.test(name) || used.has(name)) continue;
+      const stat = await fsp.stat(path.join(UPLOAD_DIR, name)).catch(() => null);
+      if (stat && stat.isFile()) protectedOrphans.push({ name: `assets/uploads/${name}`, bytes: stat.size });
+    }
+  } catch (_) {}
+  return {
+    candidates, totalBytes: candidates.reduce((a, c) => a + c.bytes, 0), protectedOrphans,
+    notes: ["Uploaded images are never deleted here. Unused uploads are listed for information only; remove them manually from Images / Media if you wish."]
+  };
+}
+function maintResolve(id) {
+  if (id.startsWith("backup:")) return path.join(BACKUP_DIR, `${id.slice(7)}.json`);
+  if (id.startsWith("file:")) return path.join(DATA_DIR, id.slice(5));
+  return null;
+}
+
+async function handleMaintenance(req, res, pathname) {
+  const session = requireApiAuth(req, res);
+  if (!session) return;
+  const route = pathname.replace("/api/admin/maintenance/", "");
+  const post = req.method === "POST";
+  if (post && !requireWriteProtection(req, res)) return;
+
+  if (route === "status" && req.method === "GET") return json(res, 200, { ok: true, environment: "node", backups: await maintBackups() });
+
+  if (route === "clear-cache" && post) {
+    const steps = [];
+    try {
+      const fresh = await readJson(CONTENT_FILE); // drop the in-memory copy and re-read the saved file
+      steps.push({ label: "Server memory cache", status: "done", detail: "Content reloaded from disk." });
+      const urls = [...MAINT_PAGES, ...[...maint.collectImageRefs(fresh)].map((p) => `/${p}`)];
+      const saved = await queueContentSave(fresh);
+      steps.push({ label: "Content version", status: "done", detail: `Refreshed to version ${saved.meta.version}; open visitors are notified. No content was changed.` });
+      res.setHeader("Clear-Site-Data", "\"cache\"");
+      return json(res, 200, { ok: true, steps, urls, content: saved });
+    } catch (error) {
+      return json(res, 500, { ok: false, error: `Cache refresh failed: ${error.message}. Your saved content file may be damaged; use Reset Settings & Fix Errors or restore a backup.` });
+    }
+  }
+
+  if (route === "storage-scan" && post) return json(res, 200, { ok: true, ...(await maintStorageScan()) });
+
+  if (route === "storage-clean" && post) {
+    const body = await readJsonBody(req, 64 * 1024);
+    const wanted = new Set(Array.isArray(body.ids) ? body.ids.map(String) : []);
+    const fresh = await maintStorageScan(); // re-verified here; client-supplied paths are never trusted
+    const deleted = [], skipped = [];
+    for (const c of fresh.candidates) {
+      if (!wanted.has(c.id)) continue;
+      const file = maintResolve(c.id);
+      const safe = file && [DATA_DIR, UPLOAD_DIR, BACKUP_DIR].some((d) => path.dirname(file) === d) && !PROTECTED_FILES.has(path.basename(file));
+      if (!safe) { skipped.push({ id: c.id, reason: "Path failed the safety check." }); continue; }
+      try { await fsp.unlink(file); deleted.push({ id: c.id, name: c.name, bytes: c.bytes }); }
+      catch (error) { skipped.push({ id: c.id, reason: error.code === "ENOENT" ? "Already removed." : error.message }); }
+    }
+    for (const id of wanted) if (![...deleted, ...skipped].some((d) => d.id === id)) skipped.push({ id, reason: "No longer a verified removable item." });
+    return json(res, 200, { ok: true, deleted, skipped, freedBytes: deleted.reduce((a, d) => a + d.bytes, 0) });
+  }
+
+  if (route === "settings-scan" && post) {
+    const result = await maintAnalyze(siteContent);
+    return json(res, 200, { ok: true, issues: result.issues, summary: result.summary });
+  }
+
+  if (route === "settings-fix" && post) {
+    const result = await maintAnalyze(siteContent);
+    const fixes = result.issues.filter((i) => i.fixable);
+    const remaining = result.issues.filter((i) => !i.fixable);
+    if (!fixes.length) return json(res, 200, { ok: true, applied: [], remaining, backup: null, content: siteContent });
+    const backup = await maintCreateBackup(siteContent, "Before Reset Settings & Fix Errors");
+    const saved = await queueContentSave({ ...siteContent, ...result.next });
+    return json(res, 200, { ok: true, applied: fixes, remaining, backup, content: saved });
+  }
+
+  if (route === "restore" && post) {
+    const body = await readJsonBody(req, 32 * 1024);
+    const id = String(body.id || "");
+    if (!/^settings-[a-z0-9-]+$/.test(id)) return json(res, 400, { ok: false, error: "Invalid backup id." });
+    let settings;
+    try { settings = JSON.parse(await fsp.readFile(path.join(BACKUP_DIR, `${id}.json`), "utf8")).settings; }
+    catch (_) { return json(res, 404, { ok: false, error: "Backup not found or unreadable." }); }
+    if (!maint.validSettingsBackup(settings)) return json(res, 400, { ok: false, error: "This backup is damaged and cannot be restored." });
+    const safety = await maintCreateBackup(siteContent, "Automatic safety copy before restore");
+    const saved = await queueContentSave({ ...siteContent, ...settings });
+    return json(res, 200, { ok: true, restored: maint.SETTINGS_SECTIONS, safetyBackup: safety, content: saved });
+  }
+
+  return json(res, 404, { ok: false, error: "Maintenance route not found." });
+}
+
 async function handleApi(req, res, pathname) {
   if (pathname === "/api/public/content" && req.method === "GET") {
     noStore(res);
@@ -354,6 +507,8 @@ async function handleApi(req, res, pathname) {
     const saved = await queueContentSave(body.content || body);
     return json(res, 200, { ok: true, content: saved });
   }
+
+  if (pathname.startsWith("/api/admin/maintenance/")) return handleMaintenance(req, res, pathname);
 
   if (pathname === "/api/admin/upload" && req.method === "POST") {
     if (!requireApiAuth(req, res) || !requireWriteProtection(req, res)) return;

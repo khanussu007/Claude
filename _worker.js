@@ -1,4 +1,5 @@
 import initialContent from "./data/content.json";
+import maint from "./maintenance-core.js";
 
 const PUBLIC_PAGES = new Set([
   "/",
@@ -424,6 +425,161 @@ async function serveStatic(request, env, pathname, content = null) {
   });
 }
 
+
+// ---------- Maintenance & Cleanup (admin only; routed from the authenticated /api/admin/ block) ----------
+const MAINT_KEEP_BACKUPS = 10;
+const MAINT_PAGES = ["/", "/index.html", "/about.html", "/portfolio.html", "/services.html", "/achievements.html", "/contact.html"];
+
+async function maintTable(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS maintenance_backups (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, label TEXT NOT NULL, settings_json TEXT NOT NULL)").run();
+}
+async function maintBackups(env) {
+  await maintTable(env);
+  const r = await env.DB.prepare("SELECT id, created_at AS createdAt, label, length(settings_json) AS bytes FROM maintenance_backups ORDER BY created_at DESC").all();
+  return r.results || [];
+}
+async function maintCreateBackup(env, content, label) {
+  await maintTable(env);
+  const id = `bk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const createdAt = new Date().toISOString();
+  await env.DB.prepare("INSERT INTO maintenance_backups (id, created_at, label, settings_json) VALUES (?,?,?,?)")
+    .bind(id, createdAt, label, JSON.stringify(maint.pickSettings(content))).run();
+  return { id, createdAt, label };
+}
+async function maintSave(env, next) {
+  const old = await getContent(env);
+  next.meta = { version: Number(old.meta?.version || 0) + 1, updatedAt: new Date().toISOString() };
+  await env.DB.prepare("UPDATE site_content SET content_json=?,updated_at=? WHERE id=1").bind(JSON.stringify(next), next.meta.updatedAt).run();
+  return next;
+}
+async function maintExists(env, origin, p) {
+  try {
+    if (p.startsWith("assets/uploads/")) {
+      if (!env.UPLOADS) return true;
+      const l = await env.UPLOADS.list({ prefix: p, limit: 1 });
+      return l.keys.some((k) => k.name === p);
+    }
+    const r = await env.ASSETS.fetch(new Request(`${origin}/${p}`, { method: "HEAD" }));
+    return r.ok;
+  } catch (_) { return true; } // unknown is never reported as missing
+}
+async function maintAnalyze(env, request, content) {
+  const origin = new URL(request.url).origin;
+  const refs = [...maint.collectImageRefs(content)];
+  const found = await Promise.all(refs.map((p) => maintExists(env, origin, p)));
+  const missing = new Set(refs.filter((_, i) => !found[i]));
+  return maint.analyze(content, initialContent, { missing, trackingMax: TRACKING_MAX });
+}
+async function maintListUploads(env) {
+  const names = [];
+  if (!env.UPLOADS) return names;
+  let cursor;
+  do {
+    const l = await env.UPLOADS.list({ prefix: "assets/uploads/", cursor, limit: 1000 });
+    l.keys.forEach((k) => names.push(k.name.replace("assets/uploads/", "")));
+    cursor = l.list_complete ? undefined : l.cursor;
+  } while (cursor && names.length < 20000);
+  return names;
+}
+async function maintStorageScan(env) {
+  const content = await getContent(env);
+  const backups = await maintBackups(env);
+  const candidates = backups.slice(MAINT_KEEP_BACKUPS).map((b) => ({
+    id: `backup:${b.id}`, name: `Settings backup · ${b.label} · ${b.createdAt}`, kind: "Old settings backup",
+    reason: `Older than the newest ${MAINT_KEEP_BACKUPS} backups.`, bytes: Number(b.bytes) || 0
+  }));
+  const used = maint.collectReferencedUploads(content);
+  const protectedOrphans = (await maintListUploads(env)).filter((n) => !used.has(n)).map((n) => ({ name: `assets/uploads/${n}`, bytes: null }));
+  return {
+    candidates, totalBytes: candidates.reduce((a, c) => a + c.bytes, 0), protectedOrphans,
+    notes: ["Uploaded images are never deleted here. Unused uploads are listed for information only; remove them manually from Images / Media if you wish.", "Cloudflare has no temporary-file storage, so only old settings backups can be freed."]
+  };
+}
+
+async function handleMaintenance(request, env, pathname) {
+  const route = pathname.replace("/api/admin/maintenance/", "");
+  const post = request.method === "POST";
+
+  if (route === "status" && request.method === "GET") {
+    return json({ ok: true, environment: "cloudflare", backups: await maintBackups(env) });
+  }
+
+  if (route === "clear-cache" && post) {
+    const origin = new URL(request.url).origin;
+    const content = await getContent(env);
+    const urls = [...MAINT_PAGES, ...[...maint.collectImageRefs(content)].map((p) => `/${p}`)];
+    const steps = [];
+    let purged = 0;
+    for (const u of urls) { try { if (await caches.default.delete(new Request(origin + u))) purged++; } catch (_) {} }
+    steps.push({ label: "Edge cache entries", status: "done", detail: `${purged} cached page/image entr${purged === 1 ? "y" : "ies"} removed (${urls.length} checked).` });
+    if (env.CF_API_TOKEN && env.CF_ZONE_ID) {
+      try {
+        const r = await fetch(`https://api.cloudflare.com/client/v4/zones/${env.CF_ZONE_ID}/purge_cache`, {
+          method: "POST", headers: { Authorization: `Bearer ${env.CF_API_TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ purge_everything: true })
+        });
+        steps.push({ label: "Cloudflare CDN purge", status: r.ok ? "done" : "error", detail: r.ok ? "Whole-zone CDN cache purged." : `Cloudflare API returned ${r.status}.` });
+      } catch (error) { steps.push({ label: "Cloudflare CDN purge", status: "error", detail: String(error.message || error) }); }
+    } else {
+      steps.push({ label: "Cloudflare CDN purge", status: "skipped", detail: "Optional: add Worker secrets CF_ZONE_ID and CF_API_TOKEN (Cache Purge permission) to purge the CDN from here." });
+    }
+    const saved = await maintSave(env, content);
+    steps.push({ label: "Content version", status: "done", detail: `Refreshed to version ${saved.meta.version}; no content was changed.` });
+    return json({ ok: true, steps, urls, content: saved }, 200, { "Clear-Site-Data": "\"cache\"" });
+  }
+
+  if (route === "storage-scan" && post) return json({ ok: true, ...(await maintStorageScan(env)) });
+
+  if (route === "storage-clean" && post) {
+    const body = await readJson(request, 65536);
+    const wanted = new Set(Array.isArray(body.ids) ? body.ids.map(String) : []);
+    const fresh = await maintStorageScan(env); // re-verified on the server; client paths are never trusted
+    const deleted = [], skipped = [];
+    for (const c of fresh.candidates) {
+      if (!wanted.has(c.id)) continue;
+      await env.DB.prepare("DELETE FROM maintenance_backups WHERE id=?").bind(c.id.replace(/^backup:/, "")).run();
+      deleted.push({ id: c.id, name: c.name, bytes: c.bytes });
+    }
+    for (const id of wanted) if (!deleted.some((d) => d.id === id)) skipped.push({ id, reason: "No longer a verified removable item." });
+    return json({ ok: true, deleted, skipped, freedBytes: deleted.reduce((a, d) => a + d.bytes, 0) });
+  }
+
+  if (route === "settings-scan" && post) {
+    const result = await maintAnalyze(env, request, await getContent(env));
+    return json({ ok: true, issues: result.issues, summary: result.summary });
+  }
+
+  if (route === "settings-fix" && post) {
+    const content = await getContent(env);
+    const result = await maintAnalyze(env, request, content);
+    const fixes = result.issues.filter((i) => i.fixable);
+    const remaining = result.issues.filter((i) => !i.fixable);
+    if (!fixes.length) return json({ ok: true, applied: [], remaining, backup: null, content });
+    const backup = await maintCreateBackup(env, content, "Before Reset Settings & Fix Errors");
+    const next = { ...content, ...result.next };
+    normalizeContent(next);
+    const saved = await maintSave(env, next);
+    return json({ ok: true, applied: fixes, remaining, backup, content: saved });
+  }
+
+  if (route === "restore" && post) {
+    const body = await readJson(request, 32768);
+    await maintTable(env);
+    const row = await env.DB.prepare("SELECT settings_json FROM maintenance_backups WHERE id=?").bind(String(body.id || "")).first();
+    if (!row) return json({ ok: false, error: "Backup not found." }, 404);
+    let settings;
+    try { settings = JSON.parse(row.settings_json); } catch (_) { settings = null; }
+    if (!maint.validSettingsBackup(settings)) return json({ ok: false, error: "This backup is damaged and cannot be restored." }, 400);
+    const content = await getContent(env);
+    const safety = await maintCreateBackup(env, content, "Automatic safety copy before restore");
+    const next = { ...content, ...settings };
+    normalizeContent(next);
+    const saved = await maintSave(env, next);
+    return json({ ok: true, restored: maint.SETTINGS_SECTIONS, safetyBackup: safety, content: saved });
+  }
+
+  return json({ ok: false, error: "Maintenance route not found." }, 404);
+}
+
 async function handleApi(request, env, pathname) {
   if (pathname === "/api/public/content" && request.method === "GET") return json(publicView(await getContent(env)));
 
@@ -541,6 +697,8 @@ async function handleApi(request, env, pathname) {
       await env.DB.prepare("UPDATE site_content SET content_json=?,updated_at=? WHERE id=1").bind(JSON.stringify(next), next.meta.updatedAt).run();
       return json({ ok: true, content: next });
     }
+
+    if (pathname.startsWith("/api/admin/maintenance/")) return handleMaintenance(request, env, pathname);
 
     if (pathname === "/api/admin/upload" && request.method === "POST") {
       if (!env.UPLOADS) return json({ ok: false, error: "Missing KV binding UPLOADS. Add it under Worker Settings → Bindings." }, 500);
