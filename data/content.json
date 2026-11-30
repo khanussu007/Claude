@@ -281,7 +281,190 @@
         "visible": true,
         "order": 11
       }
-    ]
+    ],
+    "whyChoose": {
+      "visible": true,
+      "layout": "featured",
+      "eyebrow": "Our Approach",
+      "heading": "Why Choose Us?",
+      "subheading": "We Focus on What Actually Grows Your Business.",
+      "description": "Getting website visitors is one thing. Turning them into potential customers is what matters. We combine strategy, conversion-focused design and performance marketing to help businesses generate relevant enquiries.",
+      "items": [
+        {
+          "id": "why-click",
+          "title": "Every Click Has a Purpose",
+          "description": "We build conversion-focused websites and landing pages designed to guide visitors towards calling, messaging or requesting your services.",
+          "icon": "target",
+          "image": "",
+          "visible": true,
+          "order": 1
+        },
+        {
+          "id": "why-track",
+          "title": "No Guesswork. Track What Matters.",
+          "description": "We help track calls, WhatsApp clicks, form submissions and campaign performance so you can make better marketing decisions.",
+          "icon": "chart",
+          "image": "",
+          "visible": true,
+          "order": 2
+        },
+        {
+          "id": "why-customers",
+          "title": "Marketing Built Around Your Customers",
+          "description": "We understand your target audience, their needs and what motivates them to contact a business. Your marketing is planned around real customer intent.",
+          "icon": "users",
+          "image": "",
+          "visible": true,
+          "order": 3
+        },
+        {
+          "id": "why-traffic",
+          "title": "Less Wasted Traffic, More Relevant Enquiries",
+          "description": "We focus on reaching the right audience and improving the experience after they click your ads.",
+          "icon": "funnel",
+          "image": "",
+          "visible": true,
+          "order": 4
+        },
+        {
+          "id": "why-system",
+          "title": "One Connected Customer Acquisition System",
+          "description": "From website design and landing pages to Google Ads, Meta Ads and lead follow-up, we connect the key parts of your online marketing.",
+          "icon": "layers",
+          "image": "",
+          "visible": true,
+          "order": 5
+        },
+        {
+          "id": "why-improve",
+          "title": "Continuous Improvement, Not Set-and-Forget",
+          "description": "We monitor performance, identify weak points and make practical improvements based on available data.",
+          "icon": "refresh",
+          "image": "",
+          "visible": true,
+          "order": 6
+        }
+      ],
+      "closingHeadline": "Your Business Deserves More Than Just Online Visibility.",
+      "closingText": "Let's build a marketing system that helps turn potential customers into real enquiries.",
+      "ctaText": "Let's Grow Your Business",
+      "ctaLink": "contact.html",
+      "design": {
+        "bgColor": "",
+        "textColor": "",
+        "cardColor": "",
+        "spacing": "normal",
+        "iconStyle": "soft",
+        "radius": "medium"
+      }
+    },
+    "howWeWork": {
+      "visible": true,
+      "layout": "horizontal",
+      "eyebrow": "Our Process",
+      "heading": "How We Work",
+      "subheading": "A Simple Process. A Clear Focus. Better Customer Acquisition.",
+      "description": "We follow a structured process to understand your business, attract the right audience and turn more opportunities into customer enquiries.",
+      "steps": [
+        {
+          "id": "hw-discover",
+          "number": "01",
+          "label": "Discover",
+          "title": "Understand Your Business",
+          "description": "We learn about your services, ideal customers, business goals and current marketing challenges.",
+          "activities": [
+            "Understand your business model.",
+            "Identify your target audience.",
+            "Review your existing online presence.",
+            "Understand your marketing goals."
+          ],
+          "icon": "search",
+          "image": "",
+          "visible": true,
+          "order": 1
+        },
+        {
+          "id": "hw-strategise",
+          "number": "02",
+          "label": "Strategise",
+          "title": "Build the Right Marketing Strategy",
+          "description": "We identify opportunities, study your target audience and create a marketing plan based on your business objectives.",
+          "activities": [
+            "Research customer needs and search intent.",
+            "Analyse competitors.",
+            "Identify the right marketing channels.",
+            "Plan the customer acquisition journey."
+          ],
+          "icon": "compass",
+          "image": "",
+          "visible": true,
+          "order": 2
+        },
+        {
+          "id": "hw-build",
+          "number": "03",
+          "label": "Build",
+          "title": "Create Your Conversion System",
+          "description": "We create or improve your website and landing pages, set up campaigns and make it easier for potential customers to contact you.",
+          "activities": [
+            "Website and landing page development.",
+            "Conversion-focused design.",
+            "Google Ads and Meta Ads setup.",
+            "Lead tracking and follow-up setup."
+          ],
+          "icon": "wrench",
+          "image": "",
+          "visible": true,
+          "order": 3
+        },
+        {
+          "id": "hw-launch",
+          "number": "04",
+          "label": "Launch & Track",
+          "title": "Launch Campaigns and Measure Performance",
+          "description": "We launch your campaigns and track important actions such as calls, WhatsApp clicks and form submissions.",
+          "activities": [
+            "Campaign launch.",
+            "Conversion tracking.",
+            "Performance monitoring.",
+            "Lead source analysis."
+          ],
+          "icon": "rocket",
+          "image": "",
+          "visible": true,
+          "order": 4
+        },
+        {
+          "id": "hw-optimise",
+          "number": "05",
+          "label": "Optimise",
+          "title": "Analyse, Improve and Grow",
+          "description": "We review performance, identify what's working and make data-driven improvements to help your business generate relevant enquiries.",
+          "activities": [
+            "Analyse campaign performance.",
+            "Identify weak points.",
+            "Improve landing pages and campaigns.",
+            "Refine targeting and conversion tracking."
+          ],
+          "icon": "trending",
+          "image": "",
+          "visible": true,
+          "order": 5
+        }
+      ],
+      "closingHeadline": "Ready to Get Started?",
+      "closingText": "Let's understand your business and find opportunities to improve your customer acquisition.",
+      "ctaText": "Book a Free Discovery Call",
+      "ctaLink": "contact.html",
+      "design": {
+        "bgColor": "",
+        "textColor": "",
+        "indicatorStyle": "filled",
+        "iconStyle": "soft",
+        "spacing": "normal",
+        "animations": true
+      }
+    }
   },
   "pageContent": {
     "portfolio": {
