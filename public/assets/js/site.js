@@ -265,7 +265,8 @@
         ? global.aboutMediaType === "video" && ytId(global.aboutVideoUrl)
         : global.homeMediaType !== "photo" && ytId(global.homeVideoUrl);
       if (wantsVideo) { mountVideo(image, isAbout ? global.aboutVideoUrl : global.homeVideoUrl); return; }
-      image.src = Site.safeImage(isAbout ? (global.aboutPhoto || global.profilePhoto) : global.profilePhoto);
+      const photoSrc = Site.safeImage(isAbout ? (global.aboutPhoto || global.profilePhoto) : global.profilePhoto);
+      if (image.src !== new URL(photoSrc, location.href).href) image.src = photoSrc;
       image.alt = `${global.websiteName} — professional profile`;
     });
 
