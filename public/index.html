@@ -16,6 +16,7 @@
   <link rel="preload" href="assets/images/usman-headshot-placeholder.webp" as="image" type="image/webp">
   <link rel="preload" href="assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/portfolio.css">
   <script>document.documentElement.classList.add('js');</script>
   <link rel="stylesheet" href="assets/css/themes.css">
   <link rel="stylesheet" href="assets/css/responsive.css">
@@ -254,6 +255,36 @@
       <a class="back-to-top" href="#home">Back to top <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m7 14 5-5 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
     </div>
   </footer>
+
+  <div class="project-lightbox" data-lightbox hidden>
+    <div class="lightbox-backdrop" data-lightbox-close aria-hidden="true"></div>
+    <div class="lightbox-dialog" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" aria-describedby="lightbox-description" tabindex="-1" data-lightbox-dialog>
+      <button class="lightbox-close" type="button" data-lightbox-close aria-label="Close project details">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <div class="lightbox-media">
+        <img src="assets/projects/nexa-properties.svg" width="1200" height="800" alt="" data-lightbox-image>
+      </div>
+      <div class="lightbox-content">
+        <p class="lightbox-category" data-lightbox-category></p>
+        <span class="lightbox-placeholder" data-lightbox-placeholder></span>
+        <h2 id="lightbox-title" data-lightbox-title></h2>
+        <p class="lightbox-type" data-lightbox-type></p>
+        <p class="lightbox-description" id="lightbox-description" data-lightbox-description></p>
+        <div class="lightbox-focus">
+          <span>Primary focus</span>
+          <strong data-lightbox-focus></strong>
+        </div>
+        <div class="lightbox-actions">
+          <a class="button button--primary lightbox-project-link" data-lightbox-project-link hidden target="_blank" rel="noopener noreferrer"></a>
+          <button class="button button--secondary" type="button" data-lightbox-close>
+            Back to Projects
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M19 12H5m5 5-5-5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script src="assets/js/site.js" defer></script>
   <script src="assets/js/home.js" defer></script>
