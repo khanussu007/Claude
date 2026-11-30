@@ -235,6 +235,7 @@ body.lightbox-open {
 
 .portfolio-card-media > img {
   display: block;
+  image-rendering: auto;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -399,13 +400,13 @@ body.lightbox-open {
   z-index: 1;
   display: grid;
   overflow: auto;
-  width: min(1080px, 100%);
+  width: min(1500px, 100%);
   max-height: calc(100svh - 56px);
   border: 1px solid var(--border-strong);
   border-radius: 26px;
   background: #12171d;
   box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55), 0 0 55px rgba(var(--secondary-rgb), 0.06);
-  grid-template-columns: minmax(0, 1.2fr) minmax(340px, 0.8fr);
+  grid-template-columns: minmax(0, 1.9fr) minmax(300px, 0.7fr);
   opacity: 0;
   overscroll-behavior: contain;
   transform: translateY(24px) scale(0.985);
@@ -470,7 +471,13 @@ body.lightbox-open {
   height: auto;
   margin: auto 0;
   object-fit: contain;
+  image-rendering: auto;
+  cursor: zoom-in;
 }
+
+/* Click the preview image to inspect it at its full original resolution. */
+.lightbox-media.is-zoomed { overflow: auto; align-items: flex-start; justify-content: flex-start; }
+.lightbox-media.is-zoomed img { width: auto; max-width: none; margin: 0; cursor: zoom-out; }
 
 .lightbox-content {
   display: flex;
