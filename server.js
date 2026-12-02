@@ -41,7 +41,8 @@ const PUBLIC_PAGES = new Map([
   ["/services.html", "services.html"],
   ["/achievements.html", "achievements.html"],
   ["/contact.html", "contact.html"],
-  ["/help.html", "help.html"]
+  ["/help.html", "help.html"],
+  ["/feedback.html", "feedback.html"]
 ]);
 
 const MIME = {

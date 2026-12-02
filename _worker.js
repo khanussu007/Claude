@@ -10,6 +10,7 @@ const PUBLIC_PAGES = new Set([
   "/achievements.html",
   "/contact.html",
   "/help.html",
+  "/feedback.html",
   "/playbook.html",
   "/thank-you.html"
 ]);
@@ -23,6 +24,7 @@ const PAGE_ALIASES = {
   "/achievements": "/achievements.html",
   "/contact": "/contact.html",
   "/help": "/help.html",
+  "/feedback": "/feedback.html",
   "/playbook": "/playbook.html",
   "/Playbook": "/playbook.html",
   "/thank-you": "/thank-you.html",
@@ -50,7 +52,7 @@ function headersBase() {
 const CSP_BASE = "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'";
 const CSP_ADMIN = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; ${CSP_BASE}`;
 function cspPublic(hasTracking) {
-  const FRAMES = " frame-src https://docs.google.com https://accounts.google.com https://*.google.com https://www.youtube-nocookie.com https://www.youtube.com;";
+  const FRAMES = " frame-src https://docs.google.com https://forms.gle https://accounts.google.com https://*.google.com https://www.youtube-nocookie.com https://www.youtube.com;";
   return hasTracking
     ? `default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' https: data:; connect-src 'self' https:; frame-src https:; ${CSP_BASE};${FRAMES}`
     : `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; ${CSP_BASE};${FRAMES}`;
