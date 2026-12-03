@@ -12,6 +12,8 @@ const PUBLIC_PAGES = new Set([
   "/help.html",
   "/feedback.html",
   "/booking.html",
+  "/privacy-policy.html",
+  "/terms-and-conditions.html",
   "/playbook.html",
   "/thank-you.html"
 ]);
@@ -27,6 +29,10 @@ const PAGE_ALIASES = {
   "/help": "/help.html",
   "/feedback": "/feedback.html",
   "/booking": "/booking.html",
+  "/privacy-policy": "/privacy-policy.html",
+  "/privacy": "/privacy-policy.html",
+  "/terms-and-conditions": "/terms-and-conditions.html",
+  "/terms": "/terms-and-conditions.html",
   "/playbook": "/playbook.html",
   "/Playbook": "/playbook.html",
   "/thank-you": "/thank-you.html",
