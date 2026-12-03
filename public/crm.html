@@ -20,14 +20,17 @@
   <script type="text/babel">
     const { useState, useEffect, useMemo, useRef } = React;
 
-    // BAKED SETTINGS FOR GOOGLE SITES & ZERO-STORAGE IFRAMES (AUTO-UPDATED BY "COPY GOOGLE SITES CODE")
-    const HARDCODED_APPSUIT_URL = "";
-    const HARDCODED_LOGO_DATA_URL = "";
-    const HARDCODED_BRAND_JSON = "";
-    const HARDCODED_AUTH_JSON = "";
-    const HARDCODED_CONFIG_JSON = "";
+    /*__BAKED_CONFIG_START__*/
+    const BAKED_DATA = {
+      appsuitUrl: "",
+      logoDataUrl: "",
+      brand: null,
+      auth: null,
+      config: null,
+      buildVersion: "v1"
+    };
+    /*__BAKED_CONFIG_END__*/
 
-    // Capture clean source template before React renders
     const RAW_HEAD_HTML = document.head.innerHTML;
     const RAW_BODY_HTML = document.body.innerHTML;
 
@@ -681,38 +684,56 @@ function writeSheet(ss, name, rows) {
     }
 
     function App() {
+      useEffect(() => {
+        try {
+          const prevBuild = window.localStorage.getItem('kud_crm_build_ver');
+          if (BAKED_DATA.buildVersion && BAKED_DATA.buildVersion !== 'v1' && prevBuild !== BAKED_DATA.buildVersion) {
+            window.localStorage.setItem('kud_crm_build_ver', BAKED_DATA.buildVersion);
+            if (BAKED_DATA.brand) {
+              saveNow('kud_crm_brand', { ...BAKED_DATA.brand, logoDataUrl: BAKED_DATA.logoDataUrl || BAKED_DATA.brand.logoDataUrl || '' });
+            }
+            if (BAKED_DATA.logoDataUrl) {
+              window.localStorage.setItem('kud_crm_logo_raw', BAKED_DATA.logoDataUrl);
+            }
+            if (BAKED_DATA.auth) saveNow('kud_crm_auth_v2', BAKED_DATA.auth);
+            if (BAKED_DATA.appsuitUrl) {
+              saveNow('kud_crm_webhook', BAKED_DATA.appsuitUrl);
+              saveNow('kud_crm_webhook_v2', BAKED_DATA.appsuitUrl);
+              window.localStorage.setItem('kud_crm_appsuit_raw', BAKED_DATA.appsuitUrl);
+            }
+          }
+        } catch {}
+      }, []);
+
       const [brand, setBrand] = useState(() => {
         let base = loadSaved('kud_crm_brand', DEFAULT_BRAND);
-        if (HARDCODED_BRAND_JSON && HARDCODED_BRAND_JSON.trim().startsWith('{')) {
-          try {
-            const parsed = JSON.parse(HARDCODED_BRAND_JSON);
-            base = { ...base, ...parsed };
-          } catch {}
+        if (BAKED_DATA.brand && typeof BAKED_DATA.brand === 'object') {
+          base = { ...base, ...BAKED_DATA.brand };
         }
         let rawLogo = '';
         try { rawLogo = window.localStorage.getItem('kud_crm_logo_raw') || ''; } catch {}
         const finalLogo =
-          (HARDCODED_LOGO_DATA_URL && HARDCODED_LOGO_DATA_URL.startsWith('data:image') ? HARDCODED_LOGO_DATA_URL : '') ||
+          (BAKED_DATA.logoDataUrl && BAKED_DATA.logoDataUrl.startsWith('data:image') ? BAKED_DATA.logoDataUrl : '') ||
           (base.logoDataUrl && base.logoDataUrl.startsWith('data:image') ? base.logoDataUrl : '') ||
           (rawLogo && rawLogo.startsWith('data:image') ? rawLogo : '');
         const merged = { ...DEFAULT_BRAND, ...base, logoDataUrl: finalLogo };
         saveNow('kud_crm_brand', merged);
         return merged;
       });
+
       const [authConfig, setAuthConfig] = useState(() => {
         let baseAuth = loadSaved('kud_crm_auth_v2', DEFAULT_AUTH);
-        if (HARDCODED_AUTH_JSON && HARDCODED_AUTH_JSON.trim().startsWith('{')) {
-          try {
-            baseAuth = { ...baseAuth, ...JSON.parse(HARDCODED_AUTH_JSON) };
-            saveNow('kud_crm_auth_v2', baseAuth);
-          } catch {}
+        if (BAKED_DATA.auth && typeof BAKED_DATA.auth === 'object') {
+          baseAuth = { ...baseAuth, ...BAKED_DATA.auth };
+          saveNow('kud_crm_auth_v2', baseAuth);
         }
         return baseAuth;
       });
+
       const [isUnlocked, setIsUnlocked] = useState(() => {
         let baseAuth = loadSaved('kud_crm_auth_v2', DEFAULT_AUTH);
-        if (HARDCODED_AUTH_JSON && HARDCODED_AUTH_JSON.trim().startsWith('{')) {
-          try { baseAuth = { ...baseAuth, ...JSON.parse(HARDCODED_AUTH_JSON) }; } catch {}
+        if (BAKED_DATA.auth && typeof BAKED_DATA.auth === 'object') {
+          baseAuth = { ...baseAuth, ...BAKED_DATA.auth };
         }
         if (!baseAuth.requireLogin) return true;
         return loadSaved('kud_crm_session_unlocked', false) === true;
@@ -722,26 +743,12 @@ function writeSheet(ss, name, rows) {
       const [loginPass, setLoginPass] = useState('');
       const [showPass, setShowPass] = useState(false);
       const [loginError, setLoginError] = useState('');
+      const [loginSyncing, setLoginSyncing] = useState(false);
 
-      const [dropdowns, setDropdowns] = useState(() => {
-        if (HARDCODED_CONFIG_JSON && HARDCODED_CONFIG_JSON.trim().startsWith('{')) {
-          try { const c = JSON.parse(HARDCODED_CONFIG_JSON); if (c.dropdowns) return c.dropdowns; } catch {}
-        }
-        return loadSaved('kud_crm_dropdowns', DEFAULT_DROPDOWNS);
-      });
-      const [customColumns, setCustomColumns] = useState(() => {
-        if (HARDCODED_CONFIG_JSON && HARDCODED_CONFIG_JSON.trim().startsWith('{')) {
-          try { const c = JSON.parse(HARDCODED_CONFIG_JSON); if (c.customColumns) return c.customColumns; } catch {}
-        }
-        return loadSaved('kud_crm_cols', DEFAULT_CUSTOM_COLUMNS);
-      });
+      const [dropdowns, setDropdowns] = useState(() => (BAKED_DATA.config?.dropdowns) || loadSaved('kud_crm_dropdowns', DEFAULT_DROPDOWNS));
+      const [customColumns, setCustomColumns] = useState(() => (BAKED_DATA.config?.customColumns) || loadSaved('kud_crm_cols', DEFAULT_CUSTOM_COLUMNS));
       const [masterAuditTemplates, setMasterAuditTemplates] = useState(() => loadSaved('kud_crm_master_audits', DEFAULT_AUDIT_TEMPLATES));
-      const [serviceAuditLibrary, setServiceAuditLibrary] = useState(() => {
-        if (HARDCODED_CONFIG_JSON && HARDCODED_CONFIG_JSON.trim().startsWith('{')) {
-          try { const c = JSON.parse(HARDCODED_CONFIG_JSON); if (c.serviceAuditLibrary) return c.serviceAuditLibrary; } catch {}
-        }
-        return loadSaved('kud_crm_service_audit_lib', SERVICE_AUDIT_LIBRARY);
-      });
+      const [serviceAuditLibrary, setServiceAuditLibrary] = useState(() => (BAKED_DATA.config?.serviceAuditLibrary) || loadSaved('kud_crm_service_audit_lib', SERVICE_AUDIT_LIBRARY));
       const [backendAuditService, setBackendAuditService] = useState('Website Design');
       const [monthlyTargets, setMonthlyTargets] = useState(() => loadSaved('kud_crm_monthly_targets', {
         targetLeads: 70,
@@ -750,18 +757,8 @@ function writeSheet(ss, name, rows) {
         targetDeals: 6,
         targetRevenue: 240000
       }));
-      const [scripts, setScripts] = useState(() => {
-        if (HARDCODED_CONFIG_JSON && HARDCODED_CONFIG_JSON.trim().startsWith('{')) {
-          try { const c = JSON.parse(HARDCODED_CONFIG_JSON); if (c.scripts) return c.scripts; } catch {}
-        }
-        return loadSaved('kud_crm_scripts', DEFAULT_SCRIPTS);
-      });
-      const [packages, setPackages] = useState(() => {
-        if (HARDCODED_CONFIG_JSON && HARDCODED_CONFIG_JSON.trim().startsWith('{')) {
-          try { const c = JSON.parse(HARDCODED_CONFIG_JSON); if (c.packages) return c.packages; } catch {}
-        }
-        return loadSaved('kud_crm_packages', DEFAULT_PACKAGES);
-      });
+      const [scripts, setScripts] = useState(() => (BAKED_DATA.config?.scripts) || loadSaved('kud_crm_scripts', DEFAULT_SCRIPTS));
+      const [packages, setPackages] = useState(() => (BAKED_DATA.config?.packages) || loadSaved('kud_crm_packages', DEFAULT_PACKAGES));
       const [newAuditTplItem, setNewAuditTplItem] = useState({ preAudit: '', fullAudit: '', postAudit: '' });
 
       const [leads, setLeads] = useState(() => loadSaved('kud_crm_leads', DEMO_LEADS));
@@ -777,7 +774,7 @@ function writeSheet(ss, name, rows) {
         try { rawAppsuit = window.localStorage.getItem('kud_crm_appsuit_raw') || ''; } catch {}
         const candidates = [
           queryUrl,
-          HARDCODED_APPSUIT_URL,
+          BAKED_DATA.appsuitUrl,
           loadSaved('kud_crm_webhook_v2', ''),
           loadSaved('kud_crm_webhook', ''),
           rawAppsuit
@@ -785,42 +782,57 @@ function writeSheet(ss, name, rows) {
         return candidates.find((v) => typeof v === 'string' && v.trim().startsWith('http')) || '';
       });
 
-      // Auto-pull latest Logo, Password, Bank Details & Leads from Google Sheet on Mobile/New Device
+      const pullCloudSettingsFromUrl = async (urlToFetch, showAlert = false) => {
+        const clean = String(urlToFetch || '').trim();
+        if (!clean || !clean.startsWith('http')) return false;
+        setLoginSyncing(true);
+        try {
+          const res = await fetch(clean);
+          const data = await res.json();
+          if (Array.isArray(data.settings) && data.settings[0]?.configJson) {
+            const cfg = typeof data.settings[0].configJson === 'string'
+              ? JSON.parse(data.settings[0].configJson)
+              : data.settings[0].configJson;
+            if (cfg.brand) {
+              setBrand((prev) => {
+                const nextBrand = { ...prev, ...cfg.brand };
+                saveNow('kud_crm_brand', nextBrand);
+                if (nextBrand.logoDataUrl) {
+                  try { window.localStorage.setItem('kud_crm_logo_raw', nextBrand.logoDataUrl); } catch {}
+                }
+                return nextBrand;
+              });
+            }
+            if (cfg.authConfig) {
+              setAuthConfig((prev) => {
+                const nextAuth = { ...prev, ...cfg.authConfig };
+                saveNow('kud_crm_auth_v2', nextAuth);
+                return nextAuth;
+              });
+            }
+            if (cfg.dropdowns) setDropdowns(cfg.dropdowns);
+            if (cfg.customColumns) setCustomColumns(cfg.customColumns);
+            if (cfg.serviceAuditLibrary) setServiceAuditLibrary(cfg.serviceAuditLibrary);
+            if (cfg.scripts) setScripts(cfg.scripts);
+            if (cfg.packages) setPackages(cfg.packages);
+          }
+          if (Array.isArray(data.leads) && data.leads.length > 0) setLeads(data.leads);
+          if (Array.isArray(data.ledger) && data.ledger.length > 0) setLedger(data.ledger);
+          if (Array.isArray(data.deliveries) && data.deliveries.length > 0) setDeliveries(data.deliveries);
+          if (showAlert) setLoginError('');
+          return true;
+        } catch {
+          return false;
+        } finally {
+          setLoginSyncing(false);
+        }
+      };
+
       useEffect(() => {
-        const targetUrl = String(webhookUrl || HARDCODED_APPSUIT_URL || '').trim();
-        if (!targetUrl || !targetUrl.startsWith('http')) return;
-        fetch(targetUrl)
-          .then((r) => r.json())
-          .then((data) => {
-            if (Array.isArray(data.settings) && data.settings[0]?.configJson) {
-              const cfg = typeof data.settings[0].configJson === 'string'
-                ? JSON.parse(data.settings[0].configJson)
-                : data.settings[0].configJson;
-              if (cfg.brand) {
-                setBrand((prev) => {
-                  const nextBrand = { ...prev, ...cfg.brand };
-                  saveNow('kud_crm_brand', nextBrand);
-                  return nextBrand;
-                });
-              }
-              if (cfg.authConfig) {
-                setAuthConfig((prev) => {
-                  const nextAuth = { ...prev, ...cfg.authConfig };
-                  saveNow('kud_crm_auth_v2', nextAuth);
-                  return nextAuth;
-                });
-              }
-              if (cfg.dropdowns) setDropdowns(cfg.dropdowns);
-              if (cfg.customColumns) setCustomColumns(cfg.customColumns);
-              if (cfg.serviceAuditLibrary) setServiceAuditLibrary(cfg.serviceAuditLibrary);
-              if (cfg.scripts) setScripts(cfg.scripts);
-              if (cfg.packages) setPackages(cfg.packages);
-            }
-            if (Array.isArray(data.leads) && data.leads.length > 0 && loadSaved('kud_crm_leads', null) === null) {
-              setLeads(data.leads);
-            }
-          })
-          .catch(() => {});
+        const targetUrl = String(webhookUrl || BAKED_DATA.appsuitUrl || '').trim();
+        if (targetUrl && targetUrl.startsWith('http')) {
+          pullCloudSettingsFromUrl(targetUrl, false);
+        }
       }, [webhookUrl]);
 
       const [activeTab, setActiveTab] = useState('dashboard');
@@ -881,8 +893,6 @@ function writeSheet(ss, name, rows) {
       const [showPdfPreviewModal, setShowPdfPreviewModal] = useState(false);
 
       const [newDropdownVal, setNewDropdownVal] = useState({ services: '', sources: '', channels: '', lostReasons: '' });
-      const [newColLabel, setNewColLabel] = useState('');
-      const [newColType, setNewColType] = useState('text');
       const [authForm, setAuthForm] = useState({
         adminId: authConfig.adminId,
         newPassword: authConfig.adminPassword,
@@ -981,7 +991,7 @@ function writeSheet(ss, name, rows) {
             setBrand(updatedBrand);
             saveNow('kud_crm_brand', updatedBrand);
             try { window.localStorage.setItem('kud_crm_logo_raw', compressed); } catch {}
-            triggerToast('Logo uploaded! Now click "Save Brand, Logo & Bank Details" to lock it.');
+            triggerToast('Logo uploaded! Click "Save Brand, Logo & Bank Details" & "Download index.html" to deploy!');
           };
           img.src = ev.target.result;
         };
@@ -995,14 +1005,14 @@ function writeSheet(ss, name, rows) {
           explicitUrl !== undefined
             ? explicitUrl
             : webhookUrl ||
-              HARDCODED_APPSUIT_URL ||
+              BAKED_DATA.appsuitUrl ||
               loadSaved('kud_crm_webhook_v2', '') ||
               loadSaved('kud_crm_webhook', '') ||
               rawAppsuit ||
               ''
         ).trim();
         if (!targetUrl || !targetUrl.startsWith('http')) {
-          triggerToast('Saved locally! (Paste your Appsuit https://.../exec URL in Section 6 to sync to Google Sheet).');
+          triggerToast('Saved locally! Paste your Appsuit https://.../exec URL in Section 6 to sync to Google Sheet.');
           return false;
         }
         if (targetUrl !== webhookUrl) setWebhookUrl(targetUrl);
@@ -1034,7 +1044,7 @@ function writeSheet(ss, name, rows) {
               settings: settingsToSync
             })
           });
-          triggerToast('✓ Saved & Synced to Google Sheet! (For Google Sites, click "Copy Google Sites Code" once).');
+          triggerToast('✓ Saved & Synced to Google Sheet!');
           return true;
         } catch {
           triggerToast('Saved locally & sent sync request to Google Sheet.');
@@ -1045,40 +1055,17 @@ function writeSheet(ss, name, rows) {
       };
 
       const handleLoadFromGoogleSheet = async () => {
-        const targetUrl = String(webhookUrl || HARDCODED_APPSUIT_URL || '').trim();
+        const targetUrl = String(webhookUrl || BAKED_DATA.appsuitUrl || '').trim();
         if (!targetUrl || !targetUrl.startsWith('http')) {
           triggerToast('Paste your Appsuit https://.../exec URL first.');
           return;
         }
-        setIsSyncing(true);
-        try {
-          const res = await fetch(targetUrl);
-          const data = await res.json();
-          if (Array.isArray(data.leads) && data.leads.length > 0) setLeads(data.leads);
-          if (Array.isArray(data.ledger) && data.ledger.length > 0) setLedger(data.ledger);
-          if (Array.isArray(data.deliveries) && data.deliveries.length > 0) setDeliveries(data.deliveries);
-          if (Array.isArray(data.settings) && data.settings[0]?.configJson) {
-            const cfg = typeof data.settings[0].configJson === 'string'
-              ? JSON.parse(data.settings[0].configJson)
-              : data.settings[0].configJson;
-            if (cfg.brand) setBrand((prev) => ({ ...prev, ...cfg.brand }));
-            if (cfg.authConfig) setAuthConfig((prev) => ({ ...prev, ...cfg.authConfig }));
-            if (cfg.dropdowns) setDropdowns(cfg.dropdowns);
-            if (cfg.customColumns) setCustomColumns(cfg.customColumns);
-            if (cfg.serviceAuditLibrary) setServiceAuditLibrary(cfg.serviceAuditLibrary);
-            if (cfg.scripts) setScripts(cfg.scripts);
-            if (cfg.packages) setPackages(cfg.packages);
-          }
-          triggerToast('✓ Loaded latest data & settings from Google Sheet!');
-        } catch {
-          triggerToast('Could not read from sheet — ensure Apps Script Web App access is set to "Anyone".');
-        } finally {
-          setIsSyncing(false);
-        }
+        const ok = await pullCloudSettingsFromUrl(targetUrl, false);
+        triggerToast(ok ? '✓ Loaded latest Logo, Password, Leads & Settings from Google Sheet!' : 'Could not read from sheet — ensure Apps Script Web App access is set to "Anyone".');
       };
 
       const handleSaveBrandAndLogo = () => {
-        const ok1 = saveNow('kud_crm_brand', brand);
+        saveNow('kud_crm_brand', brand);
         try {
           if (brand.logoDataUrl) {
             window.localStorage.setItem('kud_crm_logo_raw', brand.logoDataUrl);
@@ -1086,9 +1073,6 @@ function writeSheet(ss, name, rows) {
             window.localStorage.removeItem('kud_crm_logo_raw');
           }
         } catch {}
-        if (!ok1) {
-          triggerToast('Browser sandbox detected — click "Copy Google Sites Code" in top bar to lock your Logo & Bank Details!');
-        }
         handleSyncToGoogleSheet({ brand, authConfig, dropdowns, customColumns, masterAuditTemplates, serviceAuditLibrary, monthlyTargets, scripts, packages });
       };
 
@@ -1351,25 +1335,23 @@ function writeSheet(ss, name, rows) {
       const buildGoogleSitesEmbedHtml = () => {
         const safeUrl = (webhookUrl || '').trim();
         const safeLogo = brand.logoDataUrl && brand.logoDataUrl.startsWith('data:image') ? brand.logoDataUrl : '';
-        const safeBrandJson = JSON.stringify({ ...brand, logoDataUrl: '' });
-        const safeAuthJson = JSON.stringify(authConfig);
-        const safeConfigJson = JSON.stringify({ dropdowns, customColumns, serviceAuditLibrary, scripts, packages });
+        const bakedObj = {
+          appsuitUrl: safeUrl,
+          logoDataUrl: safeLogo,
+          brand: { ...brand, logoDataUrl: safeLogo },
+          auth: authConfig,
+          config: { dropdowns, customColumns, serviceAuditLibrary, scripts, packages },
+          buildVersion: 'build_' + Date.now()
+        };
+        const bakedBlock = `/*__BAKED_CONFIG_START__*/\n    const BAKED_DATA = ${JSON.stringify(bakedObj).replace(/<\/script>/gi, '<\\/script>')};\n    /*__BAKED_CONFIG_END__*/`;
 
-        let bodyClean = RAW_BODY_HTML;
-        bodyClean = bodyClean.replace(/const HARDCODED_APPSUIT_URL = ".*?";/, `const HARDCODED_APPSUIT_URL = ${JSON.stringify(safeUrl)};`);
-        bodyClean = bodyClean.replace(/const HARDCODED_LOGO_DATA_URL = ".*?";/, `const HARDCODED_LOGO_DATA_URL = ${JSON.stringify(safeLogo)};`);
-        bodyClean = bodyClean.replace(/const HARDCODED_BRAND_JSON = ".*?";/, `const HARDCODED_BRAND_JSON = ${JSON.stringify(safeBrandJson)};`);
-        bodyClean = bodyClean.replace(/const HARDCODED_AUTH_JSON = ".*?";/, `const HARDCODED_AUTH_JSON = ${JSON.stringify(safeAuthJson)};`);
-        bodyClean = bodyClean.replace(/const HARDCODED_CONFIG_JSON = ".*?";/, `const HARDCODED_CONFIG_JSON = ${JSON.stringify(safeConfigJson)};`);
+        let bodyClean = RAW_BODY_HTML.replace(
+          /\/\*__BAKED_CONFIG_START__\*\/[\s\S]*?\/\*__BAKED_CONFIG_END__\*\//,
+          bakedBlock
+        );
         bodyClean = bodyClean.replace(/<div id="root">[\s\S]*?<\/div>/, '<div id="root"></div>');
 
         return `<!DOCTYPE html>\n<html lang="en">\n<head>${RAW_HEAD_HTML}</head>\n<body class="bg-slate-100 text-slate-900">${bodyClean}</body>\n</html>`;
-      };
-
-      const handleCopyGoogleSitesEmbed = () => {
-        const html = buildGoogleSitesEmbedHtml();
-        handleCopyText(html, 'gsites_baked');
-        triggerToast('✓ Copied Complete CRM Code with Logo, Bank Details, Password & Appsuit URL baked in!');
       };
 
       const handleDownloadGitHubIndexHtml = () => {
@@ -1499,47 +1481,51 @@ function writeSheet(ss, name, rows) {
           const actualPaid = isReceipt ? (paid > 0 ? paid : grandTotal) : paid;
           const status = actualPaid >= grandTotal ? 'Paid' : actualPaid > 0 ? 'Partially Paid' : 'Unpaid';
           setLedger((prev) => [{ id: recId, type: isReceipt ? 'Payment Receipt' : 'Tax Invoice', date: today, leadId: docLead.id, company: docLead.company, service: docPackage.title, amount: grandTotal, paidAmount: actualPaid, status }, ...prev]);
-          triggerToast(`${recId} logged to Financial Ledger!`);
+          triggerToast(`${isReceipt ? 'Payment Receipt' : 'Tax Invoice'} (${recId}) logged to Financial Ledger!`);
         } else {
-          updateLead(docLead.id, { stage: docLead.stage === 'Won / Closed' ? 'Won / Closed' : 'Audit & Proposal', value: grandTotal, nextFollowUp: addDaysStr(today, 2) });
+          const nextFollow = addDaysStr(today, 2);
+          updateLead(docLead.id, {
+            stage: docLead.stage === 'Won / Closed' ? 'Won / Closed' : 'Audit & Proposal',
+            value: grandTotal,
+            lastContactDate: today,
+            nextFollowUp: docLead.stage === 'Won / Closed' ? '' : nextFollow,
+            history: [...(docLead.history || []), { date: today, note: `${docType.toUpperCase()} logged (₹${grandTotal.toLocaleString('en-IN')}).` }]
+          });
           triggerToast(`Logged to ${docLead.company} CRM record!`);
         }
       };
 
       const handleDownloadPrintablePdfHtml = () => {
         if (!docLead) return;
-        const htmlContent = `<!DOCTYPE html><html><head><meta charset="UTF-8" /><title>${brand.agencyName} - ${docType}</title><style>body{font-family:Arial,sans-serif;padding:32px}.banner{background:${brand.sidebarColor};color:#fff;padding:24px;border-radius:12px;border-bottom:5px solid ${brand.accentColor}}.doc{margin-top:20px;padding:24px;border:1px solid #cbd5e1;border-radius:12px;white-space:pre-wrap;font-family:monospace;font-size:13px}</style></head><body><div class="banner"><strong>${brand.agencyName}</strong> — ${brand.tagline}</div><div class="doc">${generatedDocumentText.replace(/</g, '&lt;')}</div></body></html>`;
+        const htmlContent = `<!DOCTYPE html><html><head><meta charset="UTF-8" /><title>${brand.agencyName} - ${docType.toUpperCase()}</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#0f172a}.banner{background:${brand.sidebarColor};color:#fff;padding:24px;border-radius:12px;border-bottom:5px solid ${brand.accentColor};display:flex;justify-content:space-between}.doc{margin-top:20px;padding:24px;border:1px solid #cbd5e1;border-radius:12px;white-space:pre-wrap;font-family:monospace;font-size:13px;line-height:1.6}@media print{.no-print{display:none}}</style></head><body><div class="no-print" style="margin-bottom:14px;padding:10px;background:#fef3c7;border-radius:8px;font-weight:bold">Press Ctrl+P (or Share → Print → Save as PDF) to save as PDF.</div><div class="banner"><div><strong>${brand.agencyName}</strong><br><small>${brand.tagline}</small></div><div style="text-align:right;font-size:12px">${brand.website}<br>${brand.email}</div></div><div class="doc">${generatedDocumentText.replace(/</g, '&lt;')}</div></body></html>`;
         handleDownloadTxt(`${brand.agencyName.replace(/\s+/g, '_')}_${docType}_${docLead.company.replace(/\s+/g, '_')}.html`, htmlContent, 'text/html;charset=utf-8');
         triggerToast('PDF-Ready Sheet downloaded!');
       };
 
       const handleLoginSubmit = (e) => {
         e.preventDefault();
-        const enteredId = String(loginEmail || '').trim().toLowerCase();
-        const enteredPass = String(loginPass || '').trim();
-        const expectedId = String(authConfig.adminId || DEFAULT_AUTH.adminId).trim().toLowerCase();
-        const expectedPass = String(authConfig.adminPassword || DEFAULT_AUTH.adminPassword).trim();
-
+        const enteredId = loginEmail.trim().toLowerCase();
+        const enteredPass = loginPass.trim();
+        const expectedId = (authConfig.adminId || '').trim().toLowerCase();
+        const expectedPass = (authConfig.adminPassword || '').trim();
         if (enteredId === expectedId && enteredPass === expectedPass) {
           setIsUnlocked(true);
           saveNow('kud_crm_session_unlocked', true);
           setLoginError('');
           setLoginPass('');
         } else {
-          setLoginError('Invalid Admin ID or Password. Check spaces or click "Reset Cache" below.');
+          setLoginError('Invalid Admin ID or Password. Tap "Sync Logo & Password from Sheet" or "Refresh Mobile Cache" below if updated recently.');
         }
       };
 
       const handleResetMobileCache = () => {
         try {
-          window.localStorage.removeItem('kud_crm_auth_v2');
           window.localStorage.removeItem('kud_crm_brand');
+          window.localStorage.removeItem('kud_crm_auth_v2');
           window.localStorage.removeItem('kud_crm_logo_raw');
-          window.localStorage.removeItem('kud_crm_session_unlocked');
+          window.localStorage.removeItem('kud_crm_build_ver');
         } catch {}
-        const url = new URL(window.location.href);
-        url.searchParams.set('v', String(Date.now()));
-        window.location.replace(url.toString());
+        window.location.reload();
       };
 
       const handleLockCrm = () => {
@@ -1547,22 +1533,33 @@ function writeSheet(ss, name, rows) {
         saveNow('kud_crm_session_unlocked', false);
       };
 
+      const sidebarColor = brand.sidebarColor || '#0B1528';
+      const accentColor = brand.accentColor || '#F59E0B';
+      const accentTextOnPrimary = '#0B1528';
+
       if (!isUnlocked) {
         return (
-          <div style={{ backgroundColor: brand.sidebarColor }} className="min-h-screen flex items-center justify-center p-4 text-white">
-            <div className="bg-white text-slate-900 rounded-3xl max-w-md w-full p-7 sm:p-8 shadow-2xl border border-amber-400/30 space-y-5">
-              <div className="flex flex-col items-center text-center space-y-3">
+          <div style={{ backgroundColor: sidebarColor }} className="min-h-screen flex items-center justify-center p-4 text-white">
+            <div className="bg-white text-slate-900 rounded-3xl max-w-md w-full p-7 sm:p-9 shadow-2xl border border-amber-400/30 space-y-5">
+              <div className="flex flex-col items-center text-center space-y-2">
                 <KhanUsmanLogo logoDataUrl={brand.logoDataUrl} agencyName={brand.agencyName} tagline={brand.tagline} darkBg={false} />
-                <h1 className="text-xl font-black text-slate-900 pt-2">Admin Gate Sign In</h1>
-                <p className="text-[11px] text-slate-500">Mobile, Tablet &amp; Desktop Verified Access</p>
+                <span style={{ backgroundColor: sidebarColor, color: accentColor }} className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider mt-2">
+                  Agency CRM OS • Admin Gate
+                </span>
+                <h1 className="text-xl font-black text-slate-900 pt-1">Authorized Sign In</h1>
               </div>
-              {loginError && <div className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">{loginError}</div>}
-              <form onSubmit={handleLoginSubmit} className="space-y-3.5">
+
+              {loginError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                  {loginError}
+                </div>
+              )}
+
+              <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Admin Email / ID</label>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Admin Email / ID</label>
                   <input
-                    type="email"
-                    inputMode="email"
+                    type="text"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
@@ -1574,46 +1571,61 @@ function writeSheet(ss, name, rows) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Password</label>
                   <div className="relative">
                     <input
                       type={showPass ? 'text' : 'password'}
                       autoCapitalize="none"
                       autoCorrect="off"
-                      spellCheck={false}
                       required
                       value={loginPass}
                       onChange={(e) => setLoginPass(e.target.value)}
-                      placeholder="Enter Password"
+                      placeholder="••••••••••"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm pr-14"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPass(!showPass)}
-                      className="absolute right-3 top-2.5 text-xs font-black text-slate-500 hover:text-slate-900"
+                      className="absolute right-3 top-2.5 text-xs font-bold text-slate-500"
                     >
                       {showPass ? 'Hide' : 'Show'}
                     </button>
                   </div>
                 </div>
-                <button type="submit" style={{ backgroundColor: brand.accentColor, color: brand.sidebarColor }} className="w-full py-3 rounded-xl font-black text-sm shadow-lg">
+                <button
+                  type="submit"
+                  style={{ backgroundColor: accentColor, color: accentTextOnPrimary }}
+                  className="w-full py-3 rounded-xl font-black text-sm shadow-lg"
+                >
                   Unlock Agency CRM
                 </button>
               </form>
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+
+              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
                 <span>{brand.website}</span>
-                <button type="button" onClick={handleResetMobileCache} className="text-amber-700 font-bold underline">
-                  Refresh Mobile Cache / Pull Latest Logo
-                </button>
+                <div className="flex items-center gap-3">
+                  {webhookUrl && (
+                    <button
+                      type="button"
+                      disabled={loginSyncing}
+                      onClick={async () => {
+                        const ok = await pullCloudSettingsFromUrl(webhookUrl, true);
+                        if (!ok) setLoginError('Could not reach Google Sheet — check internet.');
+                      }}
+                      className="text-emerald-700 font-bold underline"
+                    >
+                      {loginSyncing ? 'Syncing...' : 'Sync Logo & Password from Sheet'}
+                    </button>
+                  )}
+                  <button type="button" onClick={handleResetMobileCache} className="text-amber-700 font-bold underline">
+                    Refresh Mobile Cache
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         );
       }
-
-      const sidebarColor = brand.sidebarColor || '#0B1528';
-      const accentColor = brand.accentColor || '#F59E0B';
-      const accentTextOnPrimary = '#0B1528';
 
       const navItems = [
         { id: 'dashboard', label: 'Daily Dashboard', badge: kpis.dueFollowUps.length || null },
@@ -1638,20 +1650,22 @@ function writeSheet(ss, name, rows) {
             <KhanUsmanLogo logoDataUrl={brand.logoDataUrl} agencyName={brand.agencyName} tagline={brand.tagline} compact darkBg />
             <div className="flex items-center gap-2">
               <button onClick={() => setShowAddLeadModal(true)} style={{ backgroundColor: accentColor, color: accentTextOnPrimary }} className="px-3 py-1.5 rounded-xl text-xs font-black">+ Lead</button>
-              <button onClick={() => setMobileNavOpen(!mobileNavOpen)} className="p-2 rounded-xl bg-white/10 text-white text-xs font-bold">
-                {mobileNavOpen ? '✕' : '☰'}
-              </button>
+              <button onClick={() => setMobileNavOpen(!mobileNavOpen)} className="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-bold">{mobileNavOpen ? '✕' : '☰ Menu'}</button>
             </div>
           </div>
 
-          {/* Sidebar */}
-          <aside style={{ backgroundColor: sidebarColor }} className={`${mobileNavOpen ? 'fixed inset-0 z-40 flex' : 'hidden'} lg:flex lg:w-68 lg:shrink-0 flex-col justify-between text-white border-r border-white/10 lg:sticky lg:top-0 lg:h-screen`}>
+          {/* Left Sidebar */}
+          <aside style={{ backgroundColor: sidebarColor }} className={`${mobileNavOpen ? 'fixed inset-0 z-40 flex' : 'hidden'} lg:flex lg:w-64 lg:shrink-0 flex-col justify-between text-white border-r border-white/10 lg:sticky lg:top-0 lg:h-screen`}>
             <div className="p-5 space-y-5 overflow-y-auto">
               <div className="flex items-center justify-between">
                 <KhanUsmanLogo logoDataUrl={brand.logoDataUrl} agencyName={brand.agencyName} tagline={brand.tagline} darkBg />
-                <button onClick={() => setMobileNavOpen(false)} className="lg:hidden p-1.5 rounded-lg bg-white/10 text-xs">✕</button>
+                <button onClick={() => setMobileNavOpen(false)} className="lg:hidden px-2.5 py-1 rounded-lg bg-white/10 text-xs">✕</button>
               </div>
-              <button onClick={() => { setShowAddLeadModal(true); setMobileNavOpen(false); }} style={{ backgroundColor: accentColor, color: accentTextOnPrimary }} className="w-full py-2.5 px-4 rounded-xl font-black text-xs shadow-lg">
+              <button
+                onClick={() => { setShowAddLeadModal(true); setMobileNavOpen(false); }}
+                style={{ backgroundColor: accentColor, color: accentTextOnPrimary }}
+                className="w-full py-2.5 px-4 rounded-xl font-black text-xs shadow-lg"
+              >
                 + Add New Lead
               </button>
               <nav className="space-y-1">
@@ -1952,11 +1966,11 @@ function writeSheet(ss, name, rows) {
                         const target = leads.find((l) => l.id === auditLeadId) || leads[0];
                         if (!target) return;
                         updateLead(target.id, { audits: createAuditSetForService(target.service, serviceAuditLibrary) });
-                        triggerToast(`Loaded full ${target.service} Pre, Full & Post Audit checklists!`);
+                        triggerToast(`Loaded ${target.service} Pre, Full & Post Audit questions!`);
                       }}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 text-amber-300 text-xs font-black"
+                      className="px-3.5 py-2 rounded-xl bg-slate-900 text-amber-300 text-xs font-bold"
                     >
-                      ↻ Load Full Service Checklist
+                      ↻ Load Service Checklist
                     </button>
                     <button onClick={() => { setDocLeadId(auditLeadId); setDocType('audit_report'); setActiveTab('docs_suite'); }} style={{ backgroundColor: accentColor, color: accentTextOnPrimary }} className="px-4 py-2 rounded-xl text-xs font-black">
                       Generate Audit Report →
@@ -2224,11 +2238,9 @@ function writeSheet(ss, name, rows) {
 
                 {/* Monthly Funnel Planner — Targets vs Actuals */}
                 <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span style={{ backgroundColor: sidebarColor, color: accentColor }} className="px-2.5 py-0.5 rounded text-[11px] font-black uppercase">Monthly Funnel Planner</span>
-                      <h3 className="text-sm font-black text-slate-900 mt-1">Monthly Targets vs Actual Performance</h3>
-                    </div>
+                  <div>
+                    <span style={{ backgroundColor: sidebarColor, color: accentColor }} className="px-2.5 py-0.5 rounded text-[11px] font-black uppercase">Monthly Funnel Planner</span>
+                    <h3 className="text-sm font-black text-slate-900 mt-1">Monthly Targets vs Actual Performance</h3>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
                     {[
@@ -2292,15 +2304,15 @@ function writeSheet(ss, name, rows) {
                   </div>
                 </section>
 
-                {/* 2. Admin Login Gate */}
+                {/* 2. Admin Login Gate & Credentials */}
                 <section className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span style={{ backgroundColor: sidebarColor, color: accentColor }} className="px-2.5 py-0.5 rounded text-[11px] font-black uppercase">2. Admin Login Gate &amp; Password Control</span>
-                      <h3 className="text-base font-black text-slate-900 mt-1">Startup Security Gate (Default ON)</h3>
+                      <h3 className="text-base font-black text-slate-900 mt-1">Manage Startup Lock &amp; Admin Credentials</h3>
                     </div>
-                    <label className="flex items-center gap-2 text-xs font-black bg-slate-100 px-3.5 py-2 rounded-xl cursor-pointer">
-                      <input type="checkbox" checked={authConfig.requireLogin} onChange={(e) => setAuthConfig({ ...authConfig, requireLogin: e.target.checked })} />
+                    <label className="flex items-center gap-2 text-xs font-black text-slate-700 cursor-pointer">
+                      <input type="checkbox" checked={authConfig.requireLogin} onChange={(e) => setAuthConfig({ ...authConfig, requireLogin: e.target.checked })} className="rounded" />
                       <span>Require Login on Startup</span>
                     </label>
                   </div>
@@ -2310,10 +2322,8 @@ function writeSheet(ss, name, rows) {
                     <div><label className="block font-bold text-slate-600 mb-1">Confirm Password</label><input type="text" value={authForm.confirmPassword} onChange={(e) => setAuthForm({ ...authForm, confirmPassword: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" /></div>
                     <button
                       onClick={() => {
-                        if (!authForm.adminId.trim() || authForm.newPassword !== authForm.confirmPassword) {
-                          triggerToast('Passwords do not match!');
-                          return;
-                        }
+                        if (!authForm.adminId.trim() || !authForm.newPassword) { triggerToast('Enter Admin ID and Password.'); return; }
+                        if (authForm.newPassword !== authForm.confirmPassword) { triggerToast('Passwords do not match.'); return; }
                         const updatedAuth = { ...authConfig, adminId: authForm.adminId.trim(), adminPassword: authForm.newPassword };
                         setAuthConfig(updatedAuth);
                         saveNow('kud_crm_auth_v2', updatedAuth);
@@ -2493,14 +2503,14 @@ function writeSheet(ss, name, rows) {
                   </div>
                 </section>
 
-                {/* 6. Google Apps Script (Appsuit) & Google Sites Permanent Bake */}
+                {/* 6. Google Apps Script (Appsuit) & GitHub Permanent Bake */}
                 <section style={{ backgroundColor: sidebarColor }} className="text-white p-6 rounded-3xl border border-slate-800 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span style={{ backgroundColor: accentColor, color: accentTextOnPrimary }} className="px-2.5 py-0.5 rounded text-[11px] font-black uppercase">6. Google Apps Script (Appsuit) &amp; Google Sites Permanent Lock</span>
-                      <h3 className="text-base font-extrabold mt-1">Paste Your Apps Script URL Once • Bake All Settings Into Google Sites Code</h3>
+                      <span style={{ backgroundColor: accentColor, color: accentTextOnPrimary }} className="px-2.5 py-0.5 rounded text-[11px] font-black uppercase">6. Google Apps Script (Appsuit) &amp; GitHub / Cloudflare Lock</span>
+                      <h3 className="text-base font-extrabold mt-1">Paste Your Apps Script URL Once • Bake Logo &amp; Password Into GitHub index.html</h3>
                       <p className="text-xs text-slate-300 mt-1">
-                        Google Sites runs inside a sandboxed iframe. After clicking <strong>Save</strong> on any section above, click <strong>Copy Google Sites Code (All Settings Baked In)</strong> and paste into Google Sites Embed once so your Logo, Bank Details, Password &amp; Appsuit URL never reset!
+                        After saving your Logo, Password, Bank Details &amp; Appsuit URL above, click <strong>⬇ Download index.html (With Logo &amp; Password Baked In)</strong> and replace <code>index.html</code> in your GitHub repository so mobile &amp; desktop load your new Logo and Password immediately!
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
