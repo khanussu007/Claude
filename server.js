@@ -44,6 +44,7 @@ const PUBLIC_PAGES = new Map([
   ["/help.html", "help.html"],
   ["/feedback.html", "feedback.html"],
   ["/booking.html", "booking.html"],
+  ["/crm.html", "crm.html"],
   ["/privacy-policy.html", "privacy-policy.html"],
   ["/terms-and-conditions.html", "terms-and-conditions.html"]
 ]);
