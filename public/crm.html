@@ -37,13 +37,20 @@
     const GOOGLE_APPS_SCRIPT_CODE = `// ZERO-CONFIG GOOGLE APPS SCRIPT (APPSUIT) BACKEND FOR KHAN USMAN CRM
 function doGet(e) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  return ContentService.createTextOutput(JSON.stringify({
+  var payload = JSON.stringify({
     status: 'ok',
     leads: readSheet(ss, 'CRM_Leads'),
     ledger: readSheet(ss, 'Billing_Ledger'),
     deliveries: readSheet(ss, 'Client_Delivery'),
     settings: readSheet(ss, 'CRM_Settings')
-  })).setMimeType(ContentService.MimeType.JSON);
+  });
+  var cb = e && e.parameter && e.parameter.callback;
+  if (cb) {
+    return ContentService.createTextOutput(cb + '(' + payload + ')')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(payload)
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {
@@ -786,9 +793,7 @@ function writeSheet(ss, name, rows) {
         const clean = String(urlToFetch || '').trim();
         if (!clean || !clean.startsWith('http')) return false;
         setLoginSyncing(true);
-        try {
-          const res = await fetch(clean);
-          const data = await res.json();
+        const applySheetPayload = (data) => {
           if (Array.isArray(data.settings) && data.settings[0]?.configJson) {
             const cfg = typeof data.settings[0].configJson === 'string'
               ? JSON.parse(data.settings[0].configJson)
@@ -820,11 +825,43 @@ function writeSheet(ss, name, rows) {
           if (Array.isArray(data.ledger) && data.ledger.length > 0) setLedger(data.ledger);
           if (Array.isArray(data.deliveries) && data.deliveries.length > 0) setDeliveries(data.deliveries);
           if (showAlert) setLoginError('');
+        };
+
+        try {
+          const res = await fetch(clean, { redirect: 'follow' });
+          const data = await res.json();
+          applySheetPayload(data);
+          setLoginSyncing(false);
           return true;
         } catch {
-          return false;
-        } finally {
-          setLoginSyncing(false);
+          // JSONP fallback for mobile Safari / Chrome cross-origin redirect blocks
+          return new Promise((resolve) => {
+            const cbName = '__kudJsonp_' + Date.now();
+            const script = document.createElement('script');
+            const timer = setTimeout(() => {
+              delete window[cbName];
+              if (script.parentNode) script.parentNode.removeChild(script);
+              setLoginSyncing(false);
+              resolve(false);
+            }, 8000);
+            window[cbName] = (data) => {
+              clearTimeout(timer);
+              delete window[cbName];
+              if (script.parentNode) script.parentNode.removeChild(script);
+              applySheetPayload(data);
+              setLoginSyncing(false);
+              resolve(true);
+            };
+            script.onerror = () => {
+              clearTimeout(timer);
+              delete window[cbName];
+              if (script.parentNode) script.parentNode.removeChild(script);
+              setLoginSyncing(false);
+              resolve(false);
+            };
+            script.src = clean + (clean.includes('?') ? '&' : '?') + 'callback=' + cbName;
+            document.body.appendChild(script);
+          });
         }
       };
 
@@ -1610,7 +1647,11 @@ function writeSheet(ss, name, rows) {
                       disabled={loginSyncing}
                       onClick={async () => {
                         const ok = await pullCloudSettingsFromUrl(webhookUrl, true);
-                        if (!ok) setLoginError('Could not reach Google Sheet — check internet.');
+                        if (!ok) {
+                          setLoginError('Re-deploy Apps Script with updated code (Who has access: Anyone) or upload updated index.html to GitHub.');
+                        } else {
+                          setLoginError('');
+                        }
                       }}
                       className="text-emerald-700 font-bold underline"
                     >
