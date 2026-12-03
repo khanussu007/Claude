@@ -695,13 +695,16 @@ function writeSheet(ss, name, rows) {
           (HARDCODED_LOGO_DATA_URL && HARDCODED_LOGO_DATA_URL.startsWith('data:image') ? HARDCODED_LOGO_DATA_URL : '') ||
           (base.logoDataUrl && base.logoDataUrl.startsWith('data:image') ? base.logoDataUrl : '') ||
           (rawLogo && rawLogo.startsWith('data:image') ? rawLogo : '');
-        return { ...DEFAULT_BRAND, ...base, logoDataUrl: finalLogo };
+        const merged = { ...DEFAULT_BRAND, ...base, logoDataUrl: finalLogo };
+        saveNow('kud_crm_brand', merged);
+        return merged;
       });
       const [authConfig, setAuthConfig] = useState(() => {
         let baseAuth = loadSaved('kud_crm_auth_v2', DEFAULT_AUTH);
         if (HARDCODED_AUTH_JSON && HARDCODED_AUTH_JSON.trim().startsWith('{')) {
           try {
             baseAuth = { ...baseAuth, ...JSON.parse(HARDCODED_AUTH_JSON) };
+            saveNow('kud_crm_auth_v2', baseAuth);
           } catch {}
         }
         return baseAuth;
@@ -1468,14 +1471,29 @@ function writeSheet(ss, name, rows) {
 
       const handleLoginSubmit = (e) => {
         e.preventDefault();
-        if (loginEmail.trim().toLowerCase() === authConfig.adminId.trim().toLowerCase() && loginPass === authConfig.adminPassword) {
+        const enteredId = String(loginEmail || '').trim().toLowerCase();
+        const enteredPass = String(loginPass || '').trim();
+        const expectedId = String(authConfig.adminId || DEFAULT_AUTH.adminId).trim().toLowerCase();
+        const expectedPass = String(authConfig.adminPassword || DEFAULT_AUTH.adminPassword).trim();
+
+        if (enteredId === expectedId && enteredPass === expectedPass) {
           setIsUnlocked(true);
           saveNow('kud_crm_session_unlocked', true);
           setLoginError('');
           setLoginPass('');
         } else {
-          setLoginError('Invalid Admin ID or Password.');
+          setLoginError('Invalid Admin ID or Password. Check spaces or click "Reset Cache" below.');
         }
+      };
+
+      const handleResetMobileCache = () => {
+        try {
+          window.localStorage.removeItem('kud_crm_auth_v2');
+          window.localStorage.removeItem('kud_crm_brand');
+          window.localStorage.removeItem('kud_crm_logo_raw');
+          window.localStorage.removeItem('kud_crm_session_unlocked');
+        } catch {}
+        window.location.reload();
       };
 
       const handleLockCrm = () => {
@@ -1486,17 +1504,62 @@ function writeSheet(ss, name, rows) {
       if (!isUnlocked) {
         return (
           <div style={{ backgroundColor: brand.sidebarColor }} className="min-h-screen flex items-center justify-center p-4 text-white">
-            <div className="bg-white text-slate-900 rounded-3xl max-w-md w-full p-8 shadow-2xl border border-amber-400/30 space-y-6">
+            <div className="bg-white text-slate-900 rounded-3xl max-w-md w-full p-7 sm:p-8 shadow-2xl border border-amber-400/30 space-y-5">
               <div className="flex flex-col items-center text-center space-y-3">
                 <KhanUsmanLogo logoDataUrl={brand.logoDataUrl} agencyName={brand.agencyName} tagline={brand.tagline} darkBg={false} />
                 <h1 className="text-xl font-black text-slate-900 pt-2">Admin Gate Sign In</h1>
+                <p className="text-[11px] text-slate-500">Mobile, Tablet &amp; Desktop Verified Access</p>
               </div>
               {loginError && <div className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">{loginError}</div>}
-              <form onSubmit={handleLoginSubmit} className="space-y-4">
-                <input type="text" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="Admin Email / ID" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
-                <input type={showPass ? 'text' : 'password'} required value={loginPass} onChange={(e) => setLoginPass(e.target.value)} placeholder="Password" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
-                <button type="submit" style={{ backgroundColor: brand.accentColor, color: brand.sidebarColor }} className="w-full py-3 rounded-xl font-black text-sm shadow-lg">Unlock Agency CRM</button>
+              <form onSubmit={handleLoginSubmit} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Admin Email / ID</label>
+                  <input
+                    type="email"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    required
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="admin@khanusman.in"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                  <div className="relative">
+                    <input
+                      type={showPass ? 'text' : 'password'}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      required
+                      value={loginPass}
+                      onChange={(e) => setLoginPass(e.target.value)}
+                      placeholder="Enter Password"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm pr-14"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPass(!showPass)}
+                      className="absolute right-3 top-2.5 text-xs font-black text-slate-500 hover:text-slate-900"
+                    >
+                      {showPass ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                </div>
+                <button type="submit" style={{ backgroundColor: brand.accentColor, color: brand.sidebarColor }} className="w-full py-3 rounded-xl font-black text-sm shadow-lg">
+                  Unlock Agency CRM
+                </button>
               </form>
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                <span>{brand.website}</span>
+                <button type="button" onClick={handleResetMobileCache} className="text-amber-700 font-bold underline">
+                  Refresh Cache / Sync Latest Logo
+                </button>
+              </div>
             </div>
           </div>
         );
