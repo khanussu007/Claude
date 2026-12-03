@@ -785,6 +785,44 @@ function writeSheet(ss, name, rows) {
         return candidates.find((v) => typeof v === 'string' && v.trim().startsWith('http')) || '';
       });
 
+      // Auto-pull latest Logo, Password, Bank Details & Leads from Google Sheet on Mobile/New Device
+      useEffect(() => {
+        const targetUrl = String(webhookUrl || HARDCODED_APPSUIT_URL || '').trim();
+        if (!targetUrl || !targetUrl.startsWith('http')) return;
+        fetch(targetUrl)
+          .then((r) => r.json())
+          .then((data) => {
+            if (Array.isArray(data.settings) && data.settings[0]?.configJson) {
+              const cfg = typeof data.settings[0].configJson === 'string'
+                ? JSON.parse(data.settings[0].configJson)
+                : data.settings[0].configJson;
+              if (cfg.brand) {
+                setBrand((prev) => {
+                  const nextBrand = { ...prev, ...cfg.brand };
+                  saveNow('kud_crm_brand', nextBrand);
+                  return nextBrand;
+                });
+              }
+              if (cfg.authConfig) {
+                setAuthConfig((prev) => {
+                  const nextAuth = { ...prev, ...cfg.authConfig };
+                  saveNow('kud_crm_auth_v2', nextAuth);
+                  return nextAuth;
+                });
+              }
+              if (cfg.dropdowns) setDropdowns(cfg.dropdowns);
+              if (cfg.customColumns) setCustomColumns(cfg.customColumns);
+              if (cfg.serviceAuditLibrary) setServiceAuditLibrary(cfg.serviceAuditLibrary);
+              if (cfg.scripts) setScripts(cfg.scripts);
+              if (cfg.packages) setPackages(cfg.packages);
+            }
+            if (Array.isArray(data.leads) && data.leads.length > 0 && loadSaved('kud_crm_leads', null) === null) {
+              setLeads(data.leads);
+            }
+          })
+          .catch(() => {});
+      }, [webhookUrl]);
+
       const [activeTab, setActiveTab] = useState('dashboard');
       const [mobileNavOpen, setMobileNavOpen] = useState(false);
       const [toastMsg, setToastMsg] = useState('');
@@ -1334,6 +1372,12 @@ function writeSheet(ss, name, rows) {
         triggerToast('✓ Copied Complete CRM Code with Logo, Bank Details, Password & Appsuit URL baked in!');
       };
 
+      const handleDownloadGitHubIndexHtml = () => {
+        const html = buildGoogleSitesEmbedHtml();
+        handleDownloadTxt('index.html', html, 'text/html;charset=utf-8');
+        triggerToast('✓ Downloaded index.html with your Logo, Password, Bank Details & Appsuit URL baked in — upload to GitHub!');
+      };
+
       const handleExportFullJsonBackup = () => {
         handleDownloadTxt(
           `KhanUsman_CRM_Full_Backup_${todayStr()}.json`,
@@ -1493,7 +1537,9 @@ function writeSheet(ss, name, rows) {
           window.localStorage.removeItem('kud_crm_logo_raw');
           window.localStorage.removeItem('kud_crm_session_unlocked');
         } catch {}
-        window.location.reload();
+        const url = new URL(window.location.href);
+        url.searchParams.set('v', String(Date.now()));
+        window.location.replace(url.toString());
       };
 
       const handleLockCrm = () => {
@@ -1557,7 +1603,7 @@ function writeSheet(ss, name, rows) {
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
                 <span>{brand.website}</span>
                 <button type="button" onClick={handleResetMobileCache} className="text-amber-700 font-bold underline">
-                  Refresh Cache / Sync Latest Logo
+                  Refresh Mobile Cache / Pull Latest Logo
                 </button>
               </div>
             </div>
@@ -1648,11 +1694,11 @@ function writeSheet(ss, name, rows) {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
-                  onClick={handleCopyGoogleSitesEmbed}
+                  onClick={handleDownloadGitHubIndexHtml}
                   style={{ backgroundColor: accentColor, color: accentTextOnPrimary }}
                   className="px-3.5 py-1.5 rounded-xl text-xs font-black shadow-xs hover:opacity-90"
                 >
-                  {copiedId === 'gsites_baked' ? '✓ Copied All Settings!' : '📋 Copy Google Sites Code'}
+                  ⬇ Download index.html (For GitHub)
                 </button>
                 <button
                   onClick={() => setActiveTab('backend')}
@@ -2483,8 +2529,8 @@ function writeSheet(ss, name, rows) {
                     />
                     <button onClick={() => handleSyncToGoogleSheet(undefined, webhookUrl)} style={{ backgroundColor: accentColor, color: accentTextOnPrimary }} className="px-4 py-2.5 rounded-xl text-xs font-black">Save &amp; Sync Appsuit</button>
                     <button onClick={handleLoadFromGoogleSheet} className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Load From Sheet</button>
-                    <button onClick={handleCopyGoogleSitesEmbed} className="px-4 py-2.5 rounded-xl bg-amber-300 text-slate-950 text-xs font-black">
-                      {copiedId === 'gsites_baked' ? '✓ Copied All Settings!' : 'Copy Google Sites Code (All Settings Baked In)'}
+                    <button onClick={handleDownloadGitHubIndexHtml} className="px-4 py-2.5 rounded-xl bg-amber-300 text-slate-950 text-xs font-black">
+                      ⬇ Download index.html (With Logo &amp; Password Baked In)
                     </button>
                     <button onClick={() => handleCopyText(GOOGLE_APPS_SCRIPT_CODE, 'gas_code')} className="px-4 py-2.5 rounded-xl bg-white/10 text-amber-200 text-xs font-bold border border-white/15">
                       {copiedId === 'gas_code' ? '✓ Appsuit Code Copied!' : 'Copy Apps Script Code'}
