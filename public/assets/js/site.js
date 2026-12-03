@@ -161,6 +161,20 @@
       element.textContent = text;
       element.hidden = !text;
     });
+    document.querySelectorAll(".footer-bottom").forEach((bar) => {
+      if (bar.querySelector(".footer-legal")) return;
+      const legal = document.createElement("p");
+      legal.className = "footer-legal";
+      [["Privacy Policy", "/privacy-policy"], ["Terms & Conditions", "/terms-and-conditions"]].forEach(([label, href], index) => {
+        if (index) legal.append(" · ");
+        const link = document.createElement("a");
+        link.href = href;
+        link.textContent = label;
+        link.style.cssText = "color:inherit;text-decoration:underline;text-underline-offset:3px";
+        legal.append(link);
+      });
+      bar.insertBefore(legal, bar.querySelector(".back-to-top"));
+    });
     document.querySelectorAll("[data-footer-social-title]").forEach((element) => { element.textContent = global.footerSocialTitle || ""; });
     document.querySelectorAll("[data-footer-social-description]").forEach((element) => { element.textContent = global.footerSocialDescription || ""; });
 
